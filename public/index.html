@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Saboteur Online — Juego de Mesa Multijugador</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/animations.css" />
+</head>
+<body>
+  <!-- Ambient subterranean torch glow -->
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- Toast notifications & visual FX layer -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+  <div id="card-tooltip" class="card-tooltip hidden" role="tooltip"></div>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 1: WELCOME / JOIN / CREATE                                     -->
+  <!-- =================================================================== -->
+  <section id="view-welcome" class="view view-welcome">
+    <div class="welcome-card">
+      <div class="welcome-hero">
+        <div class="logo-crest" id="welcome-crest"></div>
+        <h1>SABOTEUR</h1>
+        <p class="subtitle">Excava hasta el oro... o sabotea la expedición desde las sombras</p>
+        <div class="hero-pills">
+          <span>3–10 jugadores</span>
+          <span>3 rondas</span>
+          <span>Tiempo real</span>
+        </div>
+      </div>
+
+      <div class="welcome-form">
+        <label class="field-label" for="input-player-name">Tu nombre de enano</label>
+        <input
+          id="input-player-name"
+          class="text-input"
+          type="text"
+          maxlength="20"
+          placeholder="Ej. Thorin, Ana, Luis..."
+          autocomplete="nickname"
+        />
+
+        <div class="welcome-tabs">
+          <div class="welcome-action-box">
+            <h3>Crear nueva mina</h3>
+            <p class="muted-small">Crea una sala y comparte el enlace con tus amigos.</p>
+            <button id="btn-create-room" class="btn btn-primary btn-lg full-width">
+              ⛏️ Crear Sala
+            </button>
+          </div>
+
+          <div class="welcome-divider"><span>o</span></div>
+
+          <div class="welcome-action-box">
+            <h3>Unirse a una sala</h3>
+            <div class="join-row">
+              <input
+                id="input-room-code"
+                class="text-input code-input"
+                type="text"
+                maxlength="6"
+                placeholder="CÓDIGO"
+                autocomplete="off"
+              />
+              <button id="btn-join-room" class="btn btn-secondary btn-lg">
+                Entrar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="welcome-error" class="inline-error hidden"></div>
+      </div>
+
+      <div class="welcome-footer">
+        <button id="btn-welcome-rules" class="btn btn-ghost btn-sm">
+          📖 ¿Cómo jugar a Saboteur?
+        </button>
+        <div class="conn-pill" id="welcome-conn-status">
+          <span class="dot dot-ok"></span> Conectando...
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 2: LOBBY                                                       -->
+  <!-- =================================================================== -->
+  <section id="view-lobby" class="view view-lobby hidden">
+    <div class="lobby-shell">
+      <header class="lobby-header">
+        <div>
+          <span class="eyebrow">SALA DE EXPEDICIÓN</span>
+          <div class="room-code-row">
+            <h2 id="lobby-room-code">----</h2>
+            <button id="btn-copy-invite" class="btn btn-amber btn-sm">
+              Copiar enlace de invitación
+            </button>
+          </div>
+        </div>
+        <div class="lobby-header-actions">
+          <div class="audio-controls-group" aria-label="Controles de audio">
+            <div class="audio-control-item" data-audio-control="bgm">
+              <button
+                class="audio-pill-btn"
+                type="button"
+                data-audio-toggle="bgm"
+                title="Música de fondo (BGM)"
+                aria-pressed="true"
+              >
+                <span class="audio-pill-icon" data-bgm-icon></span>
+                <span class="audio-pill-label">BGM</span>
+              </button>
+              <div class="audio-slider-popover" role="group" aria-label="Volumen de música de fondo">
+                <div class="audio-slider-card">
+                  <input
+                    class="audio-volume-slider"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value="1"
+                    data-audio-slider="bgm"
+                    aria-label="Volumen de música de fondo (BGM)"
+                  />
+                  <span class="audio-volume-value" data-audio-value="bgm">1%</span>
+                </div>
+              </div>
+            </div>
+            <div class="audio-control-item" data-audio-control="sfx">
+              <button
+                class="audio-pill-btn"
+                type="button"
+                data-audio-toggle="sfx"
+                title="Efectos y reloj (SFX)"
+                aria-pressed="true"
+              >
+                <span class="audio-pill-icon" data-sfx-icon></span>
+                <span class="audio-pill-label">SFX</span>
+              </button>
+              <div class="audio-slider-popover" role="group" aria-label="Volumen de efectos y reloj">
+                <div class="audio-slider-card">
+                  <input
+                    class="audio-volume-slider"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value="100"
+                    data-audio-slider="sfx"
+                    aria-label="Volumen de efectos y reloj (SFX)"
+                  />
+                  <span class="audio-volume-value" data-audio-value="sfx">100%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <button id="btn-lobby-rules" class="btn btn-ghost btn-sm">📖 Reglas</button>
+          <button id="btn-leave-room" class="btn btn-danger-ghost btn-sm">Salir</button>
+        </div>
+      </header>
+
+      <div class="lobby-grid">
+        <!-- Player roster -->
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Mineros en la sala</h3>
+            <span id="lobby-player-count" class="count-pill">0 / 10</span>
+          </div>
+          <ul id="lobby-player-list" class="lobby-player-list"></ul>
+          <div id="lobby-role-preview" class="role-preview-box"></div>
+        </div>
+
+        <!-- Optional rules & start -->
+        <div class="panel lobby-config-panel">
+          <div class="panel-header">
+            <h3>Configuración y reglas</h3>
+            <span id="lobby-host-hint" class="muted-small">Solo el anfitrión configura</span>
+          </div>
+
+          <div class="option-list">
+            <div class="option-card timer-option-card">
+              <div class="toggle-text">
+                <strong>⏱️ Tiempo por turno</strong>
+                <span>Al llegar a 0s, el jugador pasa turno automáticamente descartando 1 carta al azar.</span>
+              </div>
+              <div id="opt-turn-time-group" class="turn-time-group" role="radiogroup" aria-label="Tiempo por turno">
+                <button type="button" class="turn-time-btn" data-turn-sec="30">30s</button>
+                <button type="button" class="turn-time-btn is-active" data-turn-sec="45">45s</button>
+                <button type="button" class="turn-time-btn" data-turn-sec="60">60s</button>
+                <button type="button" class="turn-time-btn" data-turn-sec="0">Sin límite</button>
+              </div>
+            </div>
+
+            <label class="toggle-card">
+              <div class="toggle-text">
+                <strong>Saboteados sin oro</strong>
+                <span>Los mineros que terminen la ronda con alguna herramienta rota quedan fuera del reparto de oro.</span>
+              </div>
+              <input type="checkbox" id="opt-broken-no-gold" class="toggle-switch" />
+            </label>
+
+            <label class="toggle-card">
+              <div class="toggle-text">
+                <strong>Enano egoísta (chaqueta roja)</strong>
+                <span>Reemplaza 1 minero. Solo gana (4 pepitas, nadie más recibe) si ÉL conecta el tesoro; si otro conecta, no recibe oro.</span>
+              </div>
+              <input type="checkbox" id="opt-selfish-dwarf" class="toggle-switch" />
+            </label>
+          </div>
+
+          <div class="lobby-start-area">
+            <button id="btn-start-game" class="btn btn-primary btn-xl full-width" disabled>
+              ⛏️ Iniciar Expedición (mín. 3 jugadores)
+            </button>
+            <p id="lobby-wait-msg" class="muted-small center-text hidden">
+              Esperando a que el anfitrión inicie la partida...
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 3: GAME TABLE                                                  -->
+  <!-- =================================================================== -->
+  <section id="view-game" class="view view-game hidden">
+    <!-- Top HUD Bar -->
+    <header class="hud-top">
+      <div class="hud-left">
+        <div class="hud-chip chip-round" id="hud-round">Ronda 1 / 3</div>
+        <div class="hud-deck-widget" id="hud-deck" title="Cartas restantes en la reserva" aria-live="polite">
+          <span id="hud-deck-icon" class="hud-deck-icon" aria-hidden="true"></span>
+          <span id="hud-deck-label" class="hud-deck-label">Mazo:</span>
+          <strong id="hud-deck-count" class="hud-deck-count">0</strong>
+          <span id="hud-deck-empty-tag" class="hud-deck-empty-tag hidden">Mazo vacío (últimos turnos)</span>
+        </div>
+        <div class="hud-chip" id="hud-discard" title="Cartas descartadas">
+          <span class="chip-label">Descarte</span>
+          <strong id="hud-discard-count">0</strong>
+        </div>
+        <button id="btn-hud-copy" class="hud-chip chip-btn" title="Copiar enlace de sala">
+          Sala <strong id="hud-room-code">----</strong>
+        </button>
+      </div>
+
+      <!-- Contextual Turn Banner -->
+      <div id="turn-banner" class="turn-banner">
+        <span id="turn-banner-title" class="turn-title">Esperando...</span>
+        <span id="turn-banner-sub" class="turn-sub"></span>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-host-skip" class="btn btn-danger btn-sm hidden" title="El jugador activo está desconectado">
+          Saltar desconectado
+        </button>
+        <div class="audio-controls-group" aria-label="Controles de audio">
+          <div class="audio-control-item" data-audio-control="bgm">
+            <button
+              id="btn-bgm-toggle"
+              class="audio-pill-btn"
+              type="button"
+              data-audio-toggle="bgm"
+              title="Música de fondo (BGM)"
+              aria-pressed="true"
+            >
+              <span class="audio-pill-icon" data-bgm-icon></span>
+              <span class="audio-pill-label">BGM</span>
+            </button>
+            <div class="audio-slider-popover" role="group" aria-label="Volumen de música de fondo">
+              <div class="audio-slider-card">
+                <input
+                  class="audio-volume-slider"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value="1"
+                  data-audio-slider="bgm"
+                  aria-label="Volumen de música de fondo (BGM)"
+                />
+                <span class="audio-volume-value" data-audio-value="bgm">1%</span>
+              </div>
+            </div>
+          </div>
+          <div class="audio-control-item" data-audio-control="sfx">
+            <button
+              id="btn-sfx-toggle"
+              class="audio-pill-btn"
+              type="button"
+              data-audio-toggle="sfx"
+              title="Efectos y reloj (SFX)"
+              aria-pressed="true"
+            >
+              <span class="audio-pill-icon" data-sfx-icon></span>
+              <span class="audio-pill-label">SFX</span>
+            </button>
+            <div class="audio-slider-popover" role="group" aria-label="Volumen de efectos y reloj">
+              <div class="audio-slider-card">
+                <input
+                  class="audio-volume-slider"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value="100"
+                  data-audio-slider="sfx"
+                  aria-label="Volumen de efectos y reloj (SFX)"
+                />
+                <span class="audio-volume-value" data-audio-value="sfx">100%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button id="btn-rules-open" class="btn btn-amber-ghost btn-sm" title="Reglas rápidas">
+          ¿Cómo jugar?
+        </button>
+        <button id="btn-log-toggle" class="icon-btn is-active" title="Ocultar historial de acciones" aria-expanded="true">
+          <span id="log-icon-slot"></span>
+          <span id="log-unread-dot" class="unread-dot hidden"></span>
+        </button>
+        <div id="hud-conn-dot" class="conn-dot-wrap" title="Conectado">
+          <span class="dot dot-ok"></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Players Strip -->
+    <div id="players-strip" class="players-strip" aria-label="Jugadores en mesa"></div>
+
+    <!-- Left Turn & Timer Panel + Center Mine Board Viewport + Collapsible Log Drawer -->
+    <div class="table-middle">
+      <aside id="turn-panel" class="turn-panel is-other-turn" aria-label="Turno actual y temporizador">
+        <div class="turn-panel-header">
+          <span class="turn-panel-header-icon" id="turn-panel-clock-icon" aria-hidden="true"></span>
+          <h4>Turno actual</h4>
+        </div>
+        <div class="turn-panel-body">
+          <div id="turn-panel-card" class="turn-status-card is-other-turn" aria-live="polite">
+            <div class="turn-status-info">
+              <div id="turn-panel-eyebrow" class="turn-status-eyebrow">Turno de</div>
+              <div id="turn-panel-player-row" class="turn-status-player-row">
+                <span id="turn-panel-avatar" class="turn-status-avatar hidden" aria-hidden="true"></span>
+                <div id="turn-panel-name" class="turn-status-name">---</div>
+              </div>
+              <div id="turn-panel-meta" class="turn-status-meta hidden"></div>
+            </div>
+
+            <div id="turn-timer-block" class="turn-timer-block">
+              <div id="turn-timer-value" class="turn-timer-value">00:45</div>
+              <div id="turn-timer-caption" class="turn-timer-caption hidden"></div>
+              <div class="turn-timer-track" aria-hidden="true">
+                <div id="turn-timer-bar" class="turn-timer-bar" style="width: 100%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div id="board-viewport" class="board-viewport">
+        <div id="board-world" class="board-world">
+          <div id="board-grid" class="board-grid"></div>
+        </div>
+
+        <!-- Board floating controls (Zoom + Center + Rotate hint) -->
+        <div class="board-controls">
+          <button id="btn-zoom-in" class="board-ctrl-btn" title="Acercar">+</button>
+          <button id="btn-zoom-out" class="board-ctrl-btn" title="Alejar">−</button>
+          <button id="btn-zoom-reset" class="board-ctrl-btn" title="Centrar tablero">⌖</button>
+        </div>
+
+        <div id="board-rotate-hint" class="board-rotate-hint hidden" aria-live="polite"></div>
+      </div>
+
+      <!-- Collapsible Action Log Panel (visible by default) -->
+      <aside id="log-drawer" class="log-drawer" aria-label="Historial de acciones">
+        <div class="log-drawer-header">
+          <h4>Historial de la mina</h4>
+          <button id="btn-log-close" class="icon-btn-sm" title="Ocultar historial">✕</button>
+        </div>
+        <ul id="action-log-list" class="action-log-list"></ul>
+      </aside>
+    </div>
+
+    <!-- Bottom Dock: Private Identity + Action Bar + Player Hand -->
+    <footer class="bottom-dock">
+      <!-- Private Hold-to-Reveal Identity Widget -->
+      <div id="identity-card" class="identity-card">
+        <div class="identity-header">
+          <span class="eyebrow">IDENTIDAD PRIVADA</span>
+          <button id="btn-identity-lock" class="icon-btn-xs" title="Fijar visible / Ocultar"></button>
+        </div>
+        <div id="identity-cover" class="identity-cover">
+          <button id="btn-hold-reveal" class="hold-reveal-btn">
+            <span class="hold-icon" id="hold-eye-icon"></span>
+            <span>Mantén pulsado para ver tu rol y oro</span>
+            <small>(o mantén Espacio)</small>
+          </button>
+        </div>
+        <div id="identity-revealed" class="identity-revealed hidden">
+          <div id="identity-role-art" class="identity-role-art"></div>
+          <div class="identity-meta">
+            <strong id="identity-role-name">Minero</strong>
+            <p id="identity-role-goal"></p>
+            <div class="identity-gold-row">
+              <span class="gold-pill" id="identity-gold-total">0 pepitas</span>
+              <span class="muted-xs" id="identity-peeks"></span>
+            </div>
+          </div>
+        </div>
+        <div class="my-tools-bar" aria-label="Estado de tus herramientas">
+          <span class="my-tools-label">Herramientas</span>
+          <div id="my-tools-slots" class="my-tools-slots"></div>
+        </div>
+      </div>
+
+      <!-- Hand + Contextual Selection Toolbar -->
+      <div class="hand-dock">
+        <div id="selection-toolbar" class="selection-toolbar hidden">
+          <div id="selection-info" class="selection-info"></div>
+          <div class="selection-buttons">
+            <button id="btn-rotate-card" class="btn btn-amber btn-sm hidden">
+              ↻ Rotar 180° (R)
+            </button>
+            <button id="btn-discard-card" class="btn btn-danger-ghost btn-sm">
+              Descartar y Pasar
+            </button>
+            <button id="btn-cancel-selection" class="btn btn-ghost btn-sm">
+              Cancelar (Esc)
+            </button>
+          </div>
+        </div>
+        <div id="player-hand" class="player-hand" aria-label="Tu mano de cartas"></div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- MODALS & OVERLAYS                                                   -->
+  <!-- =================================================================== -->
+  <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+
+  <!-- Dynamic Dialog Modal (Confirmations, Double Repair Picker, Private Map Peek) -->
+  <div id="dialog-modal" class="modal hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Round End / Gold Draft / Game Over Overlay -->
+  <div id="round-modal" class="modal modal-wide hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Quick Rules Modal ("¿Cómo jugar?") -->
+  <div id="rules-modal" class="modal modal-wide hidden" role="dialog" aria-modal="true"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
