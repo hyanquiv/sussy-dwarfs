@@ -270,6 +270,19 @@ export function createServer() {
       }
     });
 
+    socket.on('game:toggleEndRoundVote', (_payload, ack) => {
+      try {
+        const session = roomManager.getSessionBySocket(socket.id);
+        if (!session) throw new Error('No estás en ninguna sala.');
+        const events = session.room.toggleEndRoundVote(session.player.id);
+        broadcastRoomEvents(session.room, events);
+        broadcastRoomState(session.room);
+        safeAck(ack, { ok: true });
+      } catch (err) {
+        safeAck(ack, { ok: false, error: err.message });
+      }
+    });
+
     socket.on('game:pickGold', (payload = {}, ack) => {
       try {
         const session = roomManager.getSessionBySocket(socket.id);

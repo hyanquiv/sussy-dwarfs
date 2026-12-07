@@ -358,6 +358,20 @@
               </div>
             </div>
           </div>
+
+          <!-- Discreet Unanimous End-Round Vote (visible ONLY when deckCount === 0 and round is active) -->
+          <div id="end-round-vote-box" class="end-round-vote-box hidden">
+            <button
+              id="btn-end-round-vote"
+              type="button"
+              class="btn-end-round-vote"
+              title="Si todos aceptan, se descartan las manos restantes y ganan los saboteadores"
+              aria-pressed="false"
+            >
+              <span id="end-round-vote-label">🏳️ Acordar fin de ronda (0/0)</span>
+            </button>
+            <span id="end-round-vote-hint" class="end-round-vote-hint">Mazo vacío · voto unánime</span>
+          </div>
         </div>
       </aside>
 

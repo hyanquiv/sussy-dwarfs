@@ -132,6 +132,7 @@ export class GameRoom {
 
     this.goldDraft = null;
     this.roundSummary = null;
+    this.endRoundVotes = new Set();
     this.actionLog = [];
     this.logSeq = 1;
   }
@@ -397,6 +398,7 @@ export class GameRoom {
     this.phase = 'playing';
     this.goldDraft = null;
     this.roundSummary = null;
+    this.endRoundVotes.clear();
     this.discardCount = 0;
 
     // 1. Setup board: Start at (0,0) and 3 hidden Goal cards at (8,-2), (8,0), (8,2)
@@ -828,6 +830,7 @@ export class GameRoom {
 
   _finishRoundWithTreasure(connector) {
     this.clearTurnTimer();
+    this.endRoundVotes.clear();
 
     // Optional Rule 2: Selfish Dwarf wins alone if THEY made the final connection!
     if (this.options.selfishDwarf && connector.role === ROLES.SELFISH) {
@@ -1021,8 +1024,86 @@ export class GameRoom {
     return events;
   }
 
-  _finishRoundWithoutTreasure() {
+  /**
+   * Unanimous agreement to end the current round early ONLY when the reserve deck is empty (0 cards).
+   * Any player can toggle (cast or cancel) their vote at any time while deck.length === 0.
+   * When ALL players in the room agree, remaining hands are discarded and Saboteurs win normally.
+   */
+  toggleEndRoundVote(playerId) {
+    if (this.phase !== 'playing') {
+      throw new Error('Solo se puede acordar el fin de ronda durante una ronda activa.');
+    }
+    if (this.deck.length > 0) {
+      throw new Error('Solo se puede acordar el fin de ronda cuando el mazo está vacío.');
+    }
+    const player = this.getPlayerById(playerId);
+    if (!player) {
+      throw new Error('Jugador no encontrado en la sala.');
+    }
+
+    if (this.endRoundVotes.has(playerId)) {
+      this.endRoundVotes.delete(playerId);
+      return [
+        {
+          type: 'end_round_vote_updated',
+          actorId: player.id,
+          actorName: player.name,
+          voted: false,
+          voteCount: this.endRoundVotes.size,
+          totalPlayers: this.players.length,
+        },
+      ];
+    }
+
+    this.endRoundVotes.add(playerId);
+
+    const allVoted =
+      this.players.length > 0 &&
+      this.players.every((p) => this.endRoundVotes.has(p.id));
+
+    if (!allVoted) {
+      return [
+        {
+          type: 'end_round_vote_updated',
+          actorId: player.id,
+          actorName: player.name,
+          voted: true,
+          voteCount: this.endRoundVotes.size,
+          totalPlayers: this.players.length,
+        },
+      ];
+    }
+
+    // Unanimous agreement reached: discard all remaining hands & close round for Saboteurs
+    let discardedCards = 0;
+    for (const p of this.players) {
+      discardedCards += p.hand.length;
+      p.hand = [];
+    }
+    this.discardCount += discardedCards;
+    this.endRoundVotes.clear();
+
+    this.addLog(
+      'end_round_agreed',
+      'Todos acordaron terminar la ronda (sin ruta posible)',
+      'white_flag',
+      { discardedCards }
+    );
+
+    const endEvent = this._finishRoundWithoutTreasure({ agreedEnd: true });
+    return [
+      {
+        type: 'end_round_agreed',
+        round: this.round,
+        discardedCards,
+      },
+      endEvent,
+    ];
+  }
+
+  _finishRoundWithoutTreasure({ agreedEnd = false } = {}) {
     this.clearTurnTimer();
+    this.endRoundVotes.clear();
 
     const saboteurs = this.players.filter((p) => p.role === ROLES.SABOTEUR);
     const payout = getSaboteurPayout(saboteurs.length);
@@ -1039,8 +1120,12 @@ export class GameRoom {
       this.roundSummary = {
         round: this.round,
         winnerTeam: 'none',
-        title: 'Se agotaron las cartas — ¡Sin saboteadores en juego!',
-        subtitle: 'No se alcanzó el tesoro, pero la carta de Saboteador quedó fuera esta ronda. Nadie recibe oro.',
+        title: agreedEnd
+          ? 'Fin de ronda acordado — ¡Sin saboteadores en juego!'
+          : 'Se agotaron las cartas — ¡Sin saboteadores en juego!',
+        subtitle: agreedEnd
+          ? 'Todos acordaron terminar la ronda, pero la carta de Saboteador quedó fuera esta ronda. Nadie recibe oro.'
+          : 'No se alcanzó el tesoro, pero la carta de Saboteador quedó fuera esta ronda. Nadie recibe oro.',
         connectorId: null,
         connectorName: null,
         unusedRole: this.unusedRole,
@@ -1058,7 +1143,9 @@ export class GameRoom {
         round: this.round,
         winnerTeam: 'saboteurs',
         title: '¡Victoria de los Saboteadores!',
-        subtitle: `Se agotaron todas las cartas. ${names} reciben ${payout} pepitas de oro cada uno.`,
+        subtitle: agreedEnd
+          ? `Todos acordaron terminar la ronda y se descartaron las manos restantes. ${names} reciben ${payout} pepitas de oro cada uno.`
+          : `Se agotaron todas las cartas. ${names} reciben ${payout} pepitas de oro cada uno.`,
         connectorId: null,
         connectorName: null,
         unusedRole: this.unusedRole,
@@ -1153,6 +1240,7 @@ export class GameRoom {
     this.goldDeck = [];
     this.goldDraft = null;
     this.roundSummary = null;
+    this.endRoundVotes.clear();
     this.unusedRole = null;
     for (const p of this.players) {
       p.role = null;
@@ -1284,6 +1372,13 @@ export class GameRoom {
       serverNow: Date.now(),
       turnEndsAt: this.phase === 'playing' ? this.turnEndsAt : null,
       turnDurationSec: this.options.turnDurationSec,
+      endRoundVote: {
+        active: this.phase === 'playing' && this.deck.length === 0,
+        votedPlayerIds: Array.from(this.endRoundVotes),
+        voteCount: this.endRoundVotes.size,
+        totalPlayers: this.players.length,
+        myVote: viewer ? this.endRoundVotes.has(viewer.id) : false,
+      },
       roleDistributionPreview: ROLE_DISTRIBUTION[Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, this.players.length))],
       players: sanitizedPlayers,
       board: sanitizedBoard,

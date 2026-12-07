@@ -516,6 +516,7 @@ function renderGame(state) {
 
   renderTurnBanner(state);
   renderTurnPanel(state);
+  renderEndRoundVote(state);
   renderPlayersStrip(state);
   renderPrivateIdentity(state);
   renderHand(state);
@@ -887,6 +888,58 @@ document.getElementById('btn-host-skip').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Unanimous End-Round Vote (Only visible when deckCount === 0 and round active)
+// ---------------------------------------------------------------------------
+const endRoundVoteBtn = document.getElementById('btn-end-round-vote');
+if (endRoundVoteBtn) {
+  endRoundVoteBtn.addEventListener('click', () => {
+    if (!gameState || gameState.phase !== 'playing' || Number(gameState.deckCount ?? 1) !== 0) {
+      return;
+    }
+    sound.click();
+    socket.emit('game:toggleEndRoundVote', {}, (res) => {
+      if (!res?.ok) {
+        sound.error();
+        showToast(res?.error || 'No se pudo actualizar tu voto.', 'error');
+      }
+    });
+  });
+}
+
+function renderEndRoundVote(state) {
+  const boxEl = document.getElementById('end-round-vote-box');
+  const btnEl = document.getElementById('btn-end-round-vote');
+  const labelEl = document.getElementById('end-round-vote-label');
+  const hintEl = document.getElementById('end-round-vote-hint');
+  if (!boxEl || !btnEl || !labelEl) return;
+
+  const deckCount = Number(state?.deckCount ?? 1);
+  const isVisible = state?.phase === 'playing' && deckCount === 0;
+  boxEl.classList.toggle('hidden', !isVisible);
+  if (!isVisible) return;
+
+  const vote = state.endRoundVote || {};
+  const voteCount = Number(vote.voteCount ?? 0);
+  const totalPlayers = Number(vote.totalPlayers ?? state.players?.length ?? 0);
+  const myVote = Boolean(vote.myVote);
+
+  labelEl.textContent = `🏳️ Acordar fin de ronda (${voteCount}/${totalPlayers})`;
+  btnEl.classList.toggle('is-voted', myVote);
+  btnEl.setAttribute('aria-pressed', String(myVote));
+  btnEl.title = 'Si todos aceptan, se descartan las manos restantes y ganan los saboteadores';
+
+  if (hintEl) {
+    if (myVote) {
+      hintEl.textContent = `Has votado (${voteCount}/${totalPlayers}) · clic para cancelar`;
+    } else if (voteCount > 0) {
+      hintEl.textContent = `${voteCount} de ${totalPlayers} a favor · falta acuerdo unánime`;
+    } else {
+      hintEl.textContent = 'Mazo vacío · requiere acuerdo unánime';
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Color-coded Tool Status Slots (Green = Intact, Red = Broken, no X overlay)
 // ---------------------------------------------------------------------------
 const TOOL_BROKEN_ADJECTIVE = {
@@ -931,12 +984,19 @@ function renderPlayersStrip(state) {
     validTargetIds = new Set(getValidActionTargets(state, selCard).playerIds);
   }
 
+  const votedSet = new Set(
+    state.phase === 'playing' && Number(state.deckCount ?? 1) === 0
+      ? state.endRoundVote?.votedPlayerIds || []
+      : []
+  );
+
   strip.innerHTML = '';
 
   for (const p of state.players) {
     const isMe = p.id === state.me?.id;
     const isActive = state.phase === 'playing' && p.id === state.currentPlayerId;
     const isValidTarget = targetMode && validTargetIds.has(p.id);
+    const hasVotedEnd = votedSet.has(p.id);
 
     const el = document.createElement('div');
     el.className = 'player-seat';
@@ -966,6 +1026,7 @@ function renderPlayersStrip(state) {
       <div class="seat-top">
         <span class="seat-avatar" style="background:${p.avatarColor}">${escapeHtml(p.name.slice(0, 1).toUpperCase())}</span>
         <span class="seat-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
+        ${hasVotedEnd ? '<span class="seat-vote-flag" title="Aceptó acordar el fin de ronda">🏳️</span>' : ''}
         ${isMe ? '<span class="seat-me-tag">TÚ</span>' : ''}
         ${!p.connected ? '<span class="dot dot-err" title="Desconectado"></span>' : ''}
       </div>
@@ -1059,6 +1120,15 @@ window.addEventListener('pointercancel', endHoldReveal);
 // ---------------------------------------------------------------------------
 // Player Hand + Tooltips + Selection Toolbar
 // ---------------------------------------------------------------------------
+function getCardCategoryClass(card) {
+  if (!card || card.kind === 'path') return 'card-cat-path';
+  if (card.actionType === 'sabotage') return 'card-cat-sabotage';
+  if (card.actionType === 'repair') return 'card-cat-repair';
+  if (card.actionType === 'map') return 'card-cat-map';
+  if (card.actionType === 'rockfall') return 'card-cat-rockfall';
+  return 'card-cat-path';
+}
+
 function renderHand(state) {
   const handEl = document.getElementById('player-hand');
   const toolbarEl = document.getElementById('selection-toolbar');
@@ -1089,7 +1159,10 @@ function renderHand(state) {
     return;
   }
 
-  for (const card of me.hand) {
+  const totalCards = me.hand.length;
+  const centerIdx = (totalCards - 1) / 2;
+
+  me.hand.forEach((card, idx) => {
     const isSelected = card.id === selectedCardId;
     const isPathLocked = card.kind === 'path' && hasBroken;
 
@@ -1103,9 +1176,16 @@ function renderHand(state) {
         targets.goalIndices.length === 0;
     }
 
+    const offset = idx - centerIdx;
+    const fanDeg = offset * 2.5;
+    const fanY = Math.round(offset * offset * 2.3);
+
     const btn = document.createElement('button');
-    btn.className = 'hand-card';
+    btn.className = `hand-card ${getCardCategoryClass(card)}`;
     btn.dataset.cardId = card.id;
+    btn.style.setProperty('--fan-rot', `${fanDeg.toFixed(2)}deg`);
+    btn.style.setProperty('--fan-y', `${fanY}px`);
+    btn.style.setProperty('--fan-z', String(idx + 1));
     if (isSelected) btn.classList.add('is-selected');
     if (isPathLocked) btn.classList.add('is-locked');
     if (hasNoValidTargets) btn.classList.add('is-no-target');
@@ -1186,7 +1266,7 @@ function renderHand(state) {
     });
 
     handEl.appendChild(btn);
-  }
+  });
 }
 
 function showCardTooltip(card, warnMsg, anchorEl) {
@@ -1447,6 +1527,7 @@ const LOG_ICONS = {
   saboteur: '🕵️',
   crown: '👑',
   flag: '🚩',
+  white_flag: '🏳️',
   dice: '🎲',
   door: '🚪',
   wifi: '📶',
@@ -1556,6 +1637,20 @@ function handleGameEventFx(ev) {
     }
   } else if (ev.type === 'discarded') {
     sound.discard();
+  } else if (ev.type === 'end_round_vote_updated') {
+    if (ev.actorId !== gameState?.me?.id) {
+      sound.click();
+      showToast(
+        ev.voted
+          ? `🏳️ ${ev.actorName} propone acordar fin de ronda (${ev.voteCount}/${ev.totalPlayers})`
+          : `🏳️ ${ev.actorName} canceló su voto de fin de ronda (${ev.voteCount}/${ev.totalPlayers})`,
+        'info',
+        2600
+      );
+    }
+  } else if (ev.type === 'end_round_agreed') {
+    sound.revealStone();
+    showToast('🏳️ Todos acordaron terminar la ronda (sin ruta posible).', 'info', 4000);
   } else if (ev.type === 'turn_timeout') {
     sound.turnTimeout();
     if (ev.actorId === gameState?.me?.id) {

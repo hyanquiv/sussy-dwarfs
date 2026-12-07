@@ -98,8 +98,104 @@ export function renderIconSvg(name, size = 18) {
 }
 
 // ---------------------------------------------------------------------------
-// Path Card SVG (100 x 140) — drawn in base 0° orientation (CSS rotates 180°)
+// Path Card SVG (100 x 140) — Mine Rock + Metallic Minecart Rails & Buffer Stops
+// Drawn in base 0° orientation (CSS rotates 180° smoothly when flipped)
 // ---------------------------------------------------------------------------
+function drawRailStrokes(d) {
+  if (!d) return '';
+  return `
+    <path d="${d}" fill="none" stroke="#18130e" stroke-width="3.4" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="#b5afa6" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="#f5ead4" stroke-width="0.65" stroke-linecap="butt" stroke-linejoin="round" opacity="0.82"/>
+  `;
+}
+
+function drawSleeperV(y) {
+  return `
+    <rect x="38.5" y="${y - 1.7}" width="23" height="3.4" rx="1" fill="#3a2515" stroke="#1c1108" stroke-width="0.6"/>
+    <rect x="39.5" y="${y - 1.1}" width="21" height="1.1" rx="0.5" fill="#5e3d23" opacity="0.75"/>
+  `;
+}
+
+function drawSleeperH(x) {
+  return `
+    <rect x="${x - 1.7}" y="58.5" width="3.4" height="23" rx="1" fill="#3a2515" stroke="#1c1108" stroke-width="0.6"/>
+    <rect x="${x - 1.1}" y="59.5" width="1.1" height="21" rx="0.5" fill="#5e3d23" opacity="0.75"/>
+  `;
+}
+
+function drawRadialSleeper(ox, oy, radius, angleDeg) {
+  const rad = (angleDeg * Math.PI) / 180;
+  const px = ox + radius * Math.cos(rad);
+  const py = oy + radius * Math.sin(rad);
+  return `
+    <g transform="translate(${px.toFixed(2)}, ${py.toFixed(2)}) rotate(${angleDeg})">
+      <rect x="-11.5" y="-1.7" width="23" height="3.4" rx="1" fill="#3a2515" stroke="#1c1108" stroke-width="0.6"/>
+      <rect x="-10.5" y="-1.1" width="21" height="1.1" rx="0.5" fill="#5e3d23" opacity="0.75"/>
+    </g>
+  `;
+}
+
+function drawTimberBufferStop(dir) {
+  if (dir === 'N') {
+    return `
+      <g>
+        <rect x="34" y="29" width="32" height="7" rx="1.8" fill="#6b3e1b" stroke="#241307" stroke-width="1.2"/>
+        <rect x="35.5" y="30.2" width="29" height="2" rx="0.8" fill="#9a5c2a" opacity="0.8"/>
+        <rect x="35" y="28.5" width="5" height="8" rx="1" fill="#44403c" stroke="#1c1917" stroke-width="0.8"/>
+        <rect x="60" y="28.5" width="5" height="8" rx="1" fill="#44403c" stroke="#1c1917" stroke-width="0.8"/>
+        <line x1="43" y1="29.5" x2="43" y2="35.5" stroke="#dc2626" stroke-width="2.2"/>
+        <line x1="57" y1="29.5" x2="57" y2="35.5" stroke="#dc2626" stroke-width="2.2"/>
+        <circle cx="37.5" cy="32.5" r="0.9" fill="#d6d3d1"/>
+        <circle cx="62.5" cy="32.5" r="0.9" fill="#d6d3d1"/>
+      </g>
+    `;
+  }
+  if (dir === 'S') {
+    return `
+      <g>
+        <rect x="34" y="104" width="32" height="7" rx="1.8" fill="#6b3e1b" stroke="#241307" stroke-width="1.2"/>
+        <rect x="35.5" y="105.2" width="29" height="2" rx="0.8" fill="#9a5c2a" opacity="0.8"/>
+        <rect x="35" y="103.5" width="5" height="8" rx="1" fill="#44403c" stroke="#1c1917" stroke-width="0.8"/>
+        <rect x="60" y="103.5" width="5" height="8" rx="1" fill="#44403c" stroke="#1c1917" stroke-width="0.8"/>
+        <line x1="43" y1="104.5" x2="43" y2="110.5" stroke="#dc2626" stroke-width="2.2"/>
+        <line x1="57" y1="104.5" x2="57" y2="110.5" stroke="#dc2626" stroke-width="2.2"/>
+        <circle cx="37.5" cy="107.5" r="0.9" fill="#d6d3d1"/>
+        <circle cx="62.5" cy="107.5" r="0.9" fill="#d6d3d1"/>
+      </g>
+    `;
+  }
+  if (dir === 'W') {
+    return `
+      <g>
+        <rect x="20" y="54" width="7" height="32" rx="1.8" fill="#6b3e1b" stroke="#241307" stroke-width="1.2"/>
+        <rect x="21.2" y="55.5" width="2" height="29" rx="0.8" fill="#9a5c2a" opacity="0.8"/>
+        <rect x="19.5" y="55" width="8" height="5" rx="1" fill="#44403c" stroke="#1c1917" stroke-width="0.8"/>
+        <rect x="19.5" y="80" width="8" height="5" rx="1" fill="#44403c" stroke="#1c1917" stroke-width="0.8"/>
+        <line x1="20.5" y1="63" x2="26.5" y2="63" stroke="#dc2626" stroke-width="2.2"/>
+        <line x1="20.5" y1="77" x2="26.5" y2="77" stroke="#dc2626" stroke-width="2.2"/>
+        <circle cx="23.5" cy="57.5" r="0.9" fill="#d6d3d1"/>
+        <circle cx="23.5" cy="82.5" r="0.9" fill="#d6d3d1"/>
+      </g>
+    `;
+  }
+  if (dir === 'E') {
+    return `
+      <g>
+        <rect x="73" y="54" width="7" height="32" rx="1.8" fill="#6b3e1b" stroke="#241307" stroke-width="1.2"/>
+        <rect x="74.2" y="55.5" width="2" height="29" rx="0.8" fill="#9a5c2a" opacity="0.8"/>
+        <rect x="72.5" y="55" width="8" height="5" rx="1" fill="#44403c" stroke="#1c1917" stroke-width="0.8"/>
+        <rect x="72.5" y="80" width="8" height="5" rx="1" fill="#44403c" stroke="#1c1917" stroke-width="0.8"/>
+        <line x1="73.5" y1="63" x2="79.5" y2="63" stroke="#dc2626" stroke-width="2.2"/>
+        <line x1="73.5" y1="77" x2="79.5" y2="77" stroke="#dc2626" stroke-width="2.2"/>
+        <circle cx="76.5" cy="57.5" r="0.9" fill="#d6d3d1"/>
+        <circle cx="76.5" cy="82.5" r="0.9" fill="#d6d3d1"/>
+      </g>
+    `;
+  }
+  return '';
+}
+
 export function renderPathCardSvg(card) {
   if (card.isGoal && !card.revealed) {
     return renderGoalBackSvg(card.goalIndex, card.peekedByMe ? card.peekedGoalType : null);
@@ -112,117 +208,236 @@ export function renderPathCardSvg(card) {
   const isStoneGoal = card.isGoal && card.goalType === 'stone';
 
   const uid = _svgUid++;
+  const cx = 50;
+  const cy = 70;
+  const openCount = [N, E, S, W].filter(Boolean).length;
+  const isCurve = isConnected && openCount === 2 && !((N && S) || (E && W));
+  const isStraightV = isConnected && N && S && !E && !W;
+  const isStraightH = isConnected && E && W && !N && !S;
+  const isDead = !isConnected;
 
-  // Rich basalt stone backdrop with subtle rock facets
+  // Warm subterranean mine rock backdrop with chiseled stone facets & mineral veins
   let svg = `<svg viewBox="0 0 100 140" class="card-svg" aria-hidden="true">
     <defs>
       <linearGradient id="rockGrad_${uid}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#2b2633"/>
-        <stop offset="50%" stop-color="#1e1b26"/>
-        <stop offset="100%" stop-color="#14121b"/>
+        <stop offset="0%" stop-color="#2c2621"/>
+        <stop offset="50%" stop-color="#1e1a17"/>
+        <stop offset="100%" stop-color="#13100e"/>
       </linearGradient>
       <linearGradient id="tunnelDirt_${uid}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#caa067"/>
-        <stop offset="50%" stop-color="#a87c45"/>
-        <stop offset="100%" stop-color="#875d2f"/>
+        <stop offset="0%" stop-color="#a88352"/>
+        <stop offset="52%" stop-color="#87653c"/>
+        <stop offset="100%" stop-color="#6b4e2c"/>
       </linearGradient>
       <radialGradient id="goldGlow_${uid}" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
-        <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.45"/>
+        <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.96"/>
+        <stop offset="52%" stop-color="#d99b26" stop-opacity="0.5"/>
         <stop offset="100%" stop-color="#78350f" stop-opacity="0"/>
       </radialGradient>
     </defs>
 
-    <!-- Base Stone Cavern -->
+    <!-- Carved Mine Rock Base -->
     <rect x="0" y="0" width="100" height="140" rx="7" fill="url(#rockGrad_${uid})"/>
-    <!-- Faceted rock texture -->
-    <polygon points="0,0 32,0 24,26 0,20" fill="#352f40" opacity="0.45"/>
-    <polygon points="72,0 100,0 100,28 76,22" fill="#322d3d" opacity="0.4"/>
-    <polygon points="0,112 26,118 22,140 0,140" fill="#322d3d" opacity="0.4"/>
-    <polygon points="75,116 100,110 100,140 70,140" fill="#352f40" opacity="0.45"/>
-    <circle cx="16" cy="36" r="4" fill="#131019" opacity="0.5"/>
-    <circle cx="84" cy="105" r="5" fill="#131019" opacity="0.45"/>
-    <circle cx="82" cy="34" r="3" fill="#3f384d" opacity="0.4"/>
-    <circle cx="18" cy="106" r="3.5" fill="#3f384d" opacity="0.35"/>
+    <!-- Chiseled rock facets & mineral flecks -->
+    <polygon points="0,0 32,0 24,27 0,21" fill="#372f29" opacity="0.52"/>
+    <polygon points="71,0 100,0 100,28 76,22" fill="#2e2722" opacity="0.48"/>
+    <polygon points="0,112 26,118 22,140 0,140" fill="#2d2621" opacity="0.48"/>
+    <polygon points="74,115 100,110 100,140 69,140" fill="#38302a" opacity="0.5"/>
+    <path d="M5 38 L19 42 L15 50 M85 32 L95 40 M8 100 L22 96 M79 102 L93 98" stroke="#0e0c0a" stroke-width="1.1" fill="none" opacity="0.65"/>
+    <circle cx="15" cy="34" r="3.4" fill="#120f0d" opacity="0.55"/>
+    <circle cx="84" cy="107" r="4.2" fill="#120f0d" opacity="0.5"/>
+    <circle cx="83" cy="34" r="2.6" fill="#463d35" opacity="0.48"/>
+    <circle cx="17" cy="106" r="3" fill="#463d35" opacity="0.42"/>
+    <circle cx="24" cy="16" r="1.2" fill="#d99b26" opacity="0.32"/>
+    <circle cx="78" cy="124" r="1.2" fill="#d99b26" opacity="0.28"/>
   `;
 
-  // Tunnel geometry constants (center = 50, 70; tunnel width = 34)
-  const TW = 34;
-  const BORDER = 42;
-  const cx = 50;
-  const cy = 70;
-
-  // Draw tunnel arms — dark earth outline first, then warm sandy path
-  const drawArms = (color, width, shortenForDeadEnd) => {
-    const out = [];
+  // Helper: draw tunnel shape at arbitrary width & fill/stroke for crisp rock wall inner shadows
+  const drawTunnelShape = (color, width) => {
     const half = width / 2;
-    if (shortenForDeadEnd) {
-      // Dead-end stubs stop well short of the center (so there is a clear stone barrier!)
-      if (N) out.push(`<rect x="${cx - half}" y="0" width="${width}" height="44" rx="4" fill="${color}"/>`);
-      if (S) out.push(`<rect x="${cx - half}" y="96" width="${width}" height="44" rx="4" fill="${color}"/>`);
-      if (W) out.push(`<rect x="0" y="${cy - half}" width="33" height="${width}" rx="4" fill="${color}"/>`);
-      if (E) out.push(`<rect x="67" y="${cy - half}" width="33" height="${width}" rx="4" fill="${color}"/>`);
-    } else {
-      // Check if it's a pure curve (exactly 2 perpendicular dirs) for sleek curved rendering!
-      const openCount = [N, E, S, W].filter(Boolean).length;
-      const isCurve = openCount === 2 && !((N && S) || (E && W));
-      if (isCurve) {
-        let d = '';
-        if (N && E) d = `M ${cx} 0 L ${cx} ${cy - 18} Q ${cx} ${cy} ${cx + 18} ${cy} L 100 ${cy}`;
-        if (N && W) d = `M ${cx} 0 L ${cx} ${cy - 18} Q ${cx} ${cy} ${cx - 18} ${cy} L 0 ${cy}`;
-        if (S && E) d = `M ${cx} 140 L ${cx} ${cy + 18} Q ${cx} ${cy} ${cx + 18} ${cy} L 100 ${cy}`;
-        if (S && W) d = `M ${cx} 140 L ${cx} ${cy + 18} Q ${cx} ${cy} ${cx - 18} ${cy} L 0 ${cy}`;
-        out.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="butt" stroke-linejoin="round"/>`);
-      } else {
-        if (N) out.push(`<rect x="${cx - half}" y="0" width="${width}" height="${cy + half}" fill="${color}"/>`);
-        if (S) out.push(`<rect x="${cx - half}" y="${cy - half}" width="${width}" height="${140 - (cy - half)}" fill="${color}"/>`);
-        if (W) out.push(`<rect x="0" y="${cy - half}" width="${cx + half}" height="${width}" fill="${color}"/>`);
-        if (E) out.push(`<rect x="${cx - half}" y="${cy - half}" width="${100 - (cx - half)}" height="${width}" fill="${color}"/>`);
-        out.push(`<circle cx="${cx}" cy="${cy}" r="${half}" fill="${color}"/>`);
+    if (isDead) {
+      const out = [];
+      const capR = Math.min(8, half * 0.45);
+      // Dead-end stubs stop well short of the center, leaving a rock/rubble barrier
+      if (N) out.push(`<rect x="${cx - half}" y="-4" width="${width}" height="${44 + (width - 34) * 0.28}" rx="${capR}" fill="${color}"/>`);
+      if (S) {
+        const len = 44 + (width - 34) * 0.28;
+        out.push(`<rect x="${cx - half}" y="${144 - len}" width="${width}" height="${len}" rx="${capR}" fill="${color}"/>`);
       }
+      if (W) out.push(`<rect x="-4" y="${cy - half}" width="${32 + (width - 34) * 0.28}" height="${width}" rx="${capR}" fill="${color}"/>`);
+      if (E) {
+        const len = 32 + (width - 34) * 0.28;
+        out.push(`<rect x="${104 - len}" y="${cy - half}" width="${len}" height="${width}" rx="${capR}" fill="${color}"/>`);
+      }
+      return out.join('');
     }
+
+    if (isCurve) {
+      let d = '';
+      if (N && E) d = 'M 50 0 L 50 44 A 26 26 0 0 0 76 70 L 100 70';
+      if (N && W) d = 'M 50 0 L 50 44 A 26 26 0 0 1 24 70 L 0 70';
+      if (S && E) d = 'M 50 140 L 50 96 A 26 26 0 0 1 76 70 L 100 70';
+      if (S && W) d = 'M 50 140 L 50 96 A 26 26 0 0 0 24 70 L 0 70';
+      return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="butt" stroke-linejoin="round"/>`;
+    }
+
+    if (isStraightV) {
+      return `<rect x="${cx - half}" y="0" width="${width}" height="140" fill="${color}"/>`;
+    }
+    if (isStraightH) {
+      return `<rect x="0" y="${cy - half}" width="100" height="${width}" fill="${color}"/>`;
+    }
+
+    // T-junction or 4-way crossroads
+    const out = [];
+    if (N) out.push(`<rect x="${cx - half}" y="0" width="${width}" height="${cy}" fill="${color}"/>`);
+    if (S) out.push(`<rect x="${cx - half}" y="${cy}" width="${width}" height="${140 - cy}" fill="${color}"/>`);
+    if (W) out.push(`<rect x="0" y="${cy - half}" width="${cx}" height="${width}" fill="${color}"/>`);
+    if (E) out.push(`<rect x="${cx}" y="${cy - half}" width="${100 - cx}" height="${width}" fill="${color}"/>`);
+    out.push(`<circle cx="${cx}" cy="${cy}" r="${half}" fill="${color}"/>`);
     return out.join('');
   };
 
-  const isDead = !isConnected;
-  // Dark rocky cavern rim around tunnel
-  svg += drawArms('#422e1b', BORDER, isDead);
-  // Warm sandy tunnel floor
-  svg += drawArms(`url(#tunnelDirt_${uid})`, TW, isDead);
+  // Layered excavated cavern: outer crevice -> carved rock lip -> inner rock wall shadow -> warm dirt bed
+  svg += drawTunnelShape('#0b0907', 45);
+  svg += drawTunnelShape('#3a2c20', 39);
+  svg += drawTunnelShape('#4e3823', 34);
+  svg += drawTunnelShape(`url(#tunnelDirt_${uid})`, 28);
+  svg += `<g opacity="0.28">${drawTunnelShape('#be9660', 18)}</g>`;
 
-  // Subtle mine rail sleepers / timber beams on open tunnels
+  // -------------------------------------------------------------------------
+  // Minecart Rails (Metallic Rails + Subtle Timber Sleepers)
+  // -------------------------------------------------------------------------
   if (!isDead) {
-    const beamColor = '#6b4723';
-    if (N) {
-      svg += `<rect x="36" y="14" width="28" height="3.5" rx="1.5" fill="${beamColor}" opacity="0.65"/>`;
-      svg += `<rect x="36" y="32" width="28" height="3.5" rx="1.5" fill="${beamColor}" opacity="0.5"/>`;
+    let sleepers = '';
+    let railPaths = '';
+
+    if (isStraightV) {
+      for (const y of [7, 21, 35, 49, 63, 77, 91, 105, 119, 133]) {
+        sleepers += drawSleeperV(y);
+      }
+      railPaths = 'M 43 0 L 43 140 M 57 0 L 57 140';
+    } else if (isStraightH) {
+      for (const x of [8, 22, 36, 50, 64, 78, 92]) {
+        sleepers += drawSleeperH(x);
+      }
+      railPaths = 'M 0 63 L 100 63 M 0 77 L 100 77';
+    } else if (isCurve) {
+      if (N && E) {
+        for (const y of [7, 21, 35]) sleepers += drawSleeperV(y);
+        for (const deg of [160, 135, 110]) sleepers += drawRadialSleeper(76, 44, 26, deg);
+        for (const x of [82, 93]) sleepers += drawSleeperH(x);
+        railPaths =
+          'M 57 0 L 57 44 A 19 19 0 0 0 76 63 L 100 63 ' +
+          'M 43 0 L 43 44 A 33 33 0 0 0 76 77 L 100 77';
+      } else if (N && W) {
+        for (const y of [7, 21, 35]) sleepers += drawSleeperV(y);
+        for (const deg of [20, 45, 70]) sleepers += drawRadialSleeper(24, 44, 26, deg);
+        for (const x of [7, 18]) sleepers += drawSleeperH(x);
+        railPaths =
+          'M 43 0 L 43 44 A 19 19 0 0 1 24 63 L 0 63 ' +
+          'M 57 0 L 57 44 A 33 33 0 0 1 24 77 L 0 77';
+      } else if (S && E) {
+        for (const y of [105, 119, 133]) sleepers += drawSleeperV(y);
+        for (const deg of [200, 225, 250]) sleepers += drawRadialSleeper(76, 96, 26, deg);
+        for (const x of [82, 93]) sleepers += drawSleeperH(x);
+        railPaths =
+          'M 57 140 L 57 96 A 19 19 0 0 1 76 77 L 100 77 ' +
+          'M 43 140 L 43 96 A 33 33 0 0 1 76 63 L 100 63';
+      } else if (S && W) {
+        for (const y of [105, 119, 133]) sleepers += drawSleeperV(y);
+        for (const deg of [340, 315, 290]) sleepers += drawRadialSleeper(24, 96, 26, deg);
+        for (const x of [7, 18]) sleepers += drawSleeperH(x);
+        railPaths =
+          'M 43 140 L 43 96 A 19 19 0 0 0 24 77 L 0 77 ' +
+          'M 57 140 L 57 96 A 33 33 0 0 0 24 63 L 0 63';
+      }
+    } else {
+      // T-junction or 4-way crossroads
+      if (N) for (const y of [7, 21, 35, 48]) sleepers += drawSleeperV(y);
+      if (S) for (const y of [92, 105, 119, 133]) sleepers += drawSleeperV(y);
+      if (W) for (const x of [8, 22, 34]) sleepers += drawSleeperH(x);
+      if (E) for (const x of [66, 78, 92]) sleepers += drawSleeperH(x);
+
+      // Forged iron turntable / switch plate at junction center
+      sleepers += `
+        <circle cx="${cx}" cy="${cy}" r="11.5" fill="#2e2722" stroke="#5e544b" stroke-width="1.3"/>
+        <circle cx="${cx}" cy="${cy}" r="8.2" fill="none" stroke="#18130f" stroke-width="1" stroke-dasharray="3 2.5"/>
+      `;
+
+      const segs = [];
+      if (N && S) {
+        segs.push('M 43 0 L 43 140 M 57 0 L 57 140');
+      } else if (N) {
+        segs.push('M 43 0 L 43 77 M 57 0 L 57 77');
+      } else if (S) {
+        segs.push('M 43 63 L 43 140 M 57 63 L 57 140');
+      }
+      if (E && W) {
+        segs.push('M 0 63 L 100 63 M 0 77 L 100 77');
+      } else if (E) {
+        segs.push('M 43 63 L 100 63 M 43 77 L 100 77');
+      } else if (W) {
+        segs.push('M 0 63 L 57 63 M 0 77 L 57 77');
+      }
+      railPaths = segs.join(' ');
     }
-    if (S) {
-      svg += `<rect x="36" y="104" width="28" height="3.5" rx="1.5" fill="${beamColor}" opacity="0.5"/>`;
-      svg += `<rect x="36" y="122" width="28" height="3.5" rx="1.5" fill="${beamColor}" opacity="0.65"/>`;
-    }
-    if (W) {
-      svg += `<rect x="12" y="56" width="3.5" height="28" rx="1.5" fill="${beamColor}" opacity="0.65"/>`;
-    }
-    if (E) {
-      svg += `<rect x="84.5" y="56" width="3.5" height="28" rx="1.5" fill="${beamColor}" opacity="0.65"/>`;
-    }
-    // Warm center lantern dot for open tunnels
+
+    svg += `<g class="tunnel-rails">${sleepers}${drawRailStrokes(railPaths)}</g>`;
+
+    // Subtle warm lantern glint at open tunnel center
     if (!isStart && !isGoldGoal && !isStoneGoal) {
-      svg += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="#fde68a" opacity="0.25"/>`;
+      svg += `<circle cx="${cx}" cy="${cy}" r="3.6" fill="#f5c259" opacity="0.28"/>`;
     }
   } else {
-    // Dead-end central rockfall barricade & warning X beams so it's 100% unmistakable!
+    // Dead-end stubs: cut-off metallic rails + heavy wooden buffer stop on each stub
+    let deadSleepers = '';
+    let deadRails = [];
+    let buffers = '';
+
+    if (N) {
+      deadSleepers += drawSleeperV(8) + drawSleeperV(20);
+      deadRails.push('M 43 0 L 43 30 M 57 0 L 57 30');
+      buffers += drawTimberBufferStop('N');
+    }
+    if (S) {
+      deadSleepers += drawSleeperV(120) + drawSleeperV(132);
+      deadRails.push('M 43 110 L 43 140 M 57 110 L 57 140');
+      buffers += drawTimberBufferStop('S');
+    }
+    if (W) {
+      deadSleepers += drawSleeperH(8) + drawSleeperH(16);
+      deadRails.push('M 0 63 L 21 63 M 0 77 L 21 77');
+      buffers += drawTimberBufferStop('W');
+    }
+    if (E) {
+      deadSleepers += drawSleeperH(84) + drawSleeperH(92);
+      deadRails.push('M 79 63 L 100 63 M 79 77 L 100 77');
+      buffers += drawTimberBufferStop('E');
+    }
+
+    svg += `<g class="tunnel-rails-dead">${deadSleepers}${drawRailStrokes(deadRails.join(' '))}${buffers}</g>`;
+
+    // Unmistakable central rockfall rubble blockage + collapsed timber barricade
     svg += `
-      <g>
-        <polygon points="34,54 50,44 67,53 71,72 62,92 40,94 29,76" fill="#2c2536" stroke="#524663" stroke-width="2"/>
-        <polygon points="40,58 55,51 64,64 56,82 41,80 35,68" fill="#3f364d"/>
-        <polygon points="47,62 58,64 55,76 44,74" fill="#1b1624"/>
-        <!-- Timber barricade cross -->
-        <line x1="39" y1="59" x2="61" y2="81" stroke="#dc2626" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
-        <line x1="61" y1="59" x2="39" y2="81" stroke="#dc2626" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
-        <line x1="39" y1="59" x2="61" y2="81" stroke="#fca5a5" stroke-width="1.3" stroke-linecap="round"/>
-        <line x1="61" y1="59" x2="39" y2="81" stroke="#fca5a5" stroke-width="1.3" stroke-linecap="round"/>
+      <g class="dead-end-rubble">
+        <!-- Fallen boulders mound -->
+        <polygon points="31,55 48,45 69,53 73,74 63,93 38,94 27,76" fill="#2c2621" stroke="#0d0b09" stroke-width="2"/>
+        <polygon points="36,58 52,49 65,61 59,79 41,81 32,69" fill="#4a4037" stroke="#1b1612" stroke-width="1.3"/>
+        <polygon points="48,54 66,57 69,75 56,87 46,74" fill="#3a322b" stroke="#16120f" stroke-width="1.2"/>
+        <polygon points="33,73 46,68 53,85 40,91 30,83" fill="#5b5046" stroke="#1b1612" stroke-width="1.2"/>
+        <polygon points="43,60 54,57 57,67 45,69" fill="#6b5e52" opacity="0.8"/>
+        <!-- Loose gravel stones around blockage -->
+        <polygon points="28,48 35,45 36,52 29,53" fill="#574d43" stroke="#171310" stroke-width="0.9"/>
+        <polygon points="66,87 74,84 76,92 67,93" fill="#4f453c" stroke="#171310" stroke-width="0.9"/>
+        <polygon points="65,45 72,48 69,54 62,51" fill="#463d35" stroke="#171310" stroke-width="0.8"/>
+        <!-- Crossed broken timber warning barricade -->
+        <line x1="38" y1="59" x2="62" y2="81" stroke="#7c2d12" stroke-width="5.2" stroke-linecap="round"/>
+        <line x1="62" y1="59" x2="38" y2="81" stroke="#7c2d12" stroke-width="5.2" stroke-linecap="round"/>
+        <line x1="38" y1="59" x2="62" y2="81" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+        <line x1="62" y1="59" x2="38" y2="81" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+        <line x1="38" y1="59" x2="62" y2="81" stroke="#fca5a5" stroke-width="0.8" stroke-linecap="round" opacity="0.85"/>
+        <line x1="62" y1="59" x2="38" y2="81" stroke="#fca5a5" stroke-width="0.8" stroke-linecap="round" opacity="0.85"/>
       </g>
     `;
   }
@@ -230,17 +445,17 @@ export function renderPathCardSvg(card) {
   // Start Card: Iconic wooden mining ladder descending from surface!
   if (isStart) {
     svg += `
-      <circle cx="50" cy="70" r="24" fill="url(#goldGlow_${uid})" opacity="0.55"/>
+      <circle cx="50" cy="70" r="26" fill="url(#goldGlow_${uid})" opacity="0.62"/>
       <g transform="translate(34, 43)">
-        <rect x="3" y="2" width="5" height="50" rx="2" fill="#78350f" stroke="#451a03" stroke-width="1.2"/>
-        <rect x="24" y="2" width="5" height="50" rx="2" fill="#78350f" stroke="#451a03" stroke-width="1.2"/>
-        <rect x="5" y="9" width="22" height="4.2" rx="1.5" fill="#d97706" stroke="#451a03" stroke-width="0.8"/>
-        <rect x="5" y="20" width="22" height="4.2" rx="1.5" fill="#d97706" stroke="#451a03" stroke-width="0.8"/>
-        <rect x="5" y="31" width="22" height="4.2" rx="1.5" fill="#d97706" stroke="#451a03" stroke-width="0.8"/>
-        <rect x="5" y="42" width="22" height="4.2" rx="1.5" fill="#d97706" stroke="#451a03" stroke-width="0.8"/>
+        <rect x="3" y="2" width="5" height="50" rx="2" fill="#78350f" stroke="#3b1804" stroke-width="1.2"/>
+        <rect x="24" y="2" width="5" height="50" rx="2" fill="#78350f" stroke="#3b1804" stroke-width="1.2"/>
+        <rect x="5" y="9" width="22" height="4.2" rx="1.5" fill="#d99b26" stroke="#3b1804" stroke-width="0.8"/>
+        <rect x="5" y="20" width="22" height="4.2" rx="1.5" fill="#d99b26" stroke="#3b1804" stroke-width="0.8"/>
+        <rect x="5" y="31" width="22" height="4.2" rx="1.5" fill="#d99b26" stroke="#3b1804" stroke-width="0.8"/>
+        <rect x="5" y="42" width="22" height="4.2" rx="1.5" fill="#d99b26" stroke="#3b1804" stroke-width="0.8"/>
       </g>
-      <rect x="24" y="106" width="52" height="16" rx="8" fill="#0f172a" fill-opacity="0.88" stroke="#f59e0b" stroke-width="1.2"/>
-      <text x="50" y="117.5" text-anchor="middle" fill="#fde68a" font-size="9.5" font-weight="800" font-family="system-ui, sans-serif">INICIO</text>
+      <rect x="23" y="106" width="54" height="17" rx="8.5" fill="#14110e" fill-opacity="0.92" stroke="#f5c259" stroke-width="1.3"/>
+      <text x="50" y="118" text-anchor="middle" fill="#fef3c7" font-size="9.5" font-weight="800" font-family="system-ui, sans-serif">INICIO</text>
     `;
   }
 
@@ -250,17 +465,17 @@ export function renderPathCardSvg(card) {
       <circle cx="50" cy="70" r="38" fill="url(#goldGlow_${uid})"/>
       <!-- Mound of gleaming gold nuggets -->
       <g transform="translate(0, 4)">
-        <polygon points="24,84 36,62 52,58 68,64 78,84 65,94 35,94" fill="#d97706" stroke="#78350f" stroke-width="1.6"/>
-        <polygon points="34,76 44,54 58,52 67,72 54,84 38,83" fill="#fbbf24" stroke="#92400e" stroke-width="1.4"/>
-        <polygon points="43,66 51,48 61,56 57,72 45,73" fill="#fef08a"/>
-        <polygon points="29,82 37,70 46,75 43,87 32,88" fill="#fcd34d" stroke="#92400e" stroke-width="1"/>
-        <polygon points="56,82 65,70 75,77 70,88 58,88" fill="#f59e0b" stroke="#78350f" stroke-width="1"/>
+        <polygon points="24,84 36,62 52,58 68,64 78,84 65,94 35,94" fill="#d99b26" stroke="#6b3e09" stroke-width="1.6"/>
+        <polygon points="34,76 44,54 58,52 67,72 54,84 38,83" fill="#f5c259" stroke="#854d0e" stroke-width="1.4"/>
+        <polygon points="43,66 51,48 61,56 57,72 45,73" fill="#fef3c7"/>
+        <polygon points="29,82 37,70 46,75 43,87 32,88" fill="#f7d277" stroke="#854d0e" stroke-width="1"/>
+        <polygon points="56,82 65,70 75,77 70,88 58,88" fill="#d99b26" stroke="#6b3e09" stroke-width="1"/>
       </g>
       <!-- Sparkles -->
       <path d="M28 48 L30 42 L32 48 L38 50 L32 52 L30 58 L28 52 L22 50 Z" fill="#fef9c3"/>
       <path d="M72 44 L73.5 39 L75 44 L80 45.5 L75 47 L73.5 52 L72 47 L67 45.5 Z" fill="#fef08a"/>
-      <rect x="20" y="108" width="60" height="17" rx="8" fill="#451a03" fill-opacity="0.92" stroke="#fbbf24" stroke-width="1.5"/>
-      <text x="50" y="120" text-anchor="middle" fill="#fef08a" font-size="9.5" font-weight="900" font-family="system-ui, sans-serif">¡TESORO!</text>
+      <rect x="20" y="108" width="60" height="17" rx="8" fill="#3a1c05" fill-opacity="0.94" stroke="#f5c259" stroke-width="1.5"/>
+      <text x="50" y="120" text-anchor="middle" fill="#fef3c7" font-size="9.5" font-weight="900" font-family="system-ui, sans-serif">¡TESORO!</text>
     `;
   }
 
@@ -269,18 +484,18 @@ export function renderPathCardSvg(card) {
     svg += `
       <!-- Jagged coal/stone boulder sitting beside the curve -->
       <g transform="translate(0, 6)">
-        <polygon points="54,78 70,70 86,82 82,102 62,106 48,94" fill="#3f3f46" stroke="#18181b" stroke-width="1.8"/>
-        <polygon points="58,81 70,75 80,84 74,96 60,95" fill="#52525b"/>
-        <polygon points="64,84 73,82 75,90 66,92" fill="#71717a"/>
+        <polygon points="54,78 70,70 86,82 82,102 62,106 48,94" fill="#44403c" stroke="#14110f" stroke-width="1.8"/>
+        <polygon points="58,81 70,75 80,84 74,96 60,95" fill="#57534e"/>
+        <polygon points="64,84 73,82 75,90 66,92" fill="#78716c"/>
       </g>
-      <rect x="22" y="110" width="56" height="16" rx="8" fill="#18181b" fill-opacity="0.9" stroke="#71717a" stroke-width="1.2"/>
-      <text x="50" y="121.5" text-anchor="middle" fill="#d4d4d8" font-size="9" font-weight="800" font-family="system-ui, sans-serif">PIEDRA</text>
+      <rect x="22" y="110" width="56" height="16" rx="8" fill="#181411" fill-opacity="0.92" stroke="#78716c" stroke-width="1.2"/>
+      <text x="50" y="121.5" text-anchor="middle" fill="#d6d3d1" font-size="9" font-weight="800" font-family="system-ui, sans-serif">PIEDRA</text>
     `;
   }
 
-  // Subtle card border
+  // Subtle metallic/stone card border
   svg += `<rect x="1" y="1" width="98" height="138" rx="6.5" fill="none" stroke="${
-    isGoldGoal ? '#fbbf24' : isStart ? '#f59e0b' : '#4b4458'
+    isGoldGoal ? '#f5c259' : isStart ? '#d99b26' : '#574e44'
   }" stroke-width="${isGoldGoal || isStart ? 2.2 : 1.5}"/></svg>`;
 
   return svg;
@@ -291,28 +506,32 @@ export function renderGoalBackSvg(goalIndex = 0, peekedGoalType = null) {
   const roman = ['I', 'II', 'III'][goalIndex] || '?';
   const peekBadge =
     peekedGoalType === 'gold'
-      ? `<rect x="14" y="104" width="72" height="22" rx="11" fill="#451a03" stroke="#fbbf24" stroke-width="1.8"/>
-         <text x="50" y="118.5" text-anchor="middle" fill="#fef08a" font-size="9.5" font-weight="900" font-family="system-ui, sans-serif">★ ORO (TÚ)</text>`
+      ? `<rect x="14" y="104" width="72" height="22" rx="11" fill="#3a1c05" stroke="#f5c259" stroke-width="1.8"/>
+         <text x="50" y="118.5" text-anchor="middle" fill="#fef3c7" font-size="9.5" font-weight="900" font-family="system-ui, sans-serif">★ ORO (TÚ)</text>`
       : peekedGoalType === 'stone'
-      ? `<rect x="14" y="104" width="72" height="22" rx="11" fill="#1e293b" stroke="#94a3b8" stroke-width="1.6"/>
-         <text x="50" y="118.5" text-anchor="middle" fill="#cbd5e1" font-size="9" font-weight="800" font-family="system-ui, sans-serif">◆ PIEDRA</text>`
-      : `<text x="50" y="120" text-anchor="middle" fill="#a8a29e" font-size="9" font-weight="700" letter-spacing="1.2" font-family="system-ui, sans-serif">META ${roman}</text>`;
+      ? `<rect x="14" y="104" width="72" height="22" rx="11" fill="#231f1b" stroke="#a89e92" stroke-width="1.6"/>
+         <text x="50" y="118.5" text-anchor="middle" fill="#d6cfc6" font-size="9" font-weight="800" font-family="system-ui, sans-serif">◆ PIEDRA</text>`
+      : `<text x="50" y="120" text-anchor="middle" fill="#b4a89a" font-size="9" font-weight="700" letter-spacing="1.2" font-family="system-ui, sans-serif">META ${roman}</text>`;
 
   return `<svg viewBox="0 0 100 140" class="card-svg" aria-hidden="true">
     <defs>
       <linearGradient id="goalBackBg_${uid}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#292235"/>
-        <stop offset="100%" stop-color="#14101c"/>
+        <stop offset="0%" stop-color="#2c241d"/>
+        <stop offset="55%" stop-color="#1d1814"/>
+        <stop offset="100%" stop-color="#120f0d"/>
       </linearGradient>
     </defs>
     <rect x="0" y="0" width="100" height="140" rx="7" fill="url(#goalBackBg_${uid})"/>
-    <rect x="6" y="6" width="88" height="128" rx="5" fill="none" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.65"/>
+    <!-- Subtle carved stone corners -->
+    <polygon points="0,0 24,0 16,20 0,16" fill="#3a3027" opacity="0.45"/>
+    <polygon points="78,0 100,0 100,22 82,16" fill="#3a3027" opacity="0.4"/>
+    <rect x="6" y="6" width="88" height="128" rx="5" fill="none" stroke="#d99b26" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.65"/>
     <!-- Ornate mine arch -->
-    <path d="M24 94 L24 52 C24 32, 76 32, 76 52 L76 94 Z" fill="#1b1626" stroke="#f59e0b" stroke-width="2" opacity="0.85"/>
-    <circle cx="50" cy="64" r="19" fill="#2e2318" stroke="#fbbf24" stroke-width="1.6"/>
-    <text x="50" y="73" text-anchor="middle" fill="#fbbf24" font-size="28" font-weight="900" font-family="Georgia, serif">?</text>
+    <path d="M24 94 L24 52 C24 32, 76 32, 76 52 L76 94 Z" fill="#171310" stroke="#d99b26" stroke-width="2" opacity="0.9"/>
+    <circle cx="50" cy="64" r="19" fill="#2b2116" stroke="#f5c259" stroke-width="1.6"/>
+    <text x="50" y="73" text-anchor="middle" fill="#f5c259" font-size="28" font-weight="900" font-family="Georgia, serif">?</text>
     ${peekBadge}
-    <rect x="1.2" y="1.2" width="97.6" height="137.6" rx="6.5" fill="none" stroke="#b45309" stroke-width="2"/>
+    <rect x="1.2" y="1.2" width="97.6" height="137.6" rx="6.5" fill="none" stroke="#a6731a" stroke-width="2"/>
   </svg>`;
 }
 
@@ -447,11 +666,11 @@ export function renderActionCardSvg(card) {
 export function renderRoleCardSvg(role) {
   if (!role) {
     return `<svg viewBox="0 0 100 140" class="card-svg" aria-hidden="true">
-      <rect x="0" y="0" width="100" height="140" rx="8" fill="#181c28" stroke="#475569" stroke-width="2"/>
-      <rect x="8" y="8" width="84" height="124" rx="5" fill="none" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.5"/>
-      <circle cx="50" cy="64" r="24" fill="#0f172a" stroke="#f59e0b" stroke-width="1.8"/>
-      <text x="50" y="74" text-anchor="middle" fill="#fbbf24" font-size="28" font-weight="900" font-family="Georgia, serif">?</text>
-      <text x="50" y="114" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700" font-family="system-ui, sans-serif">ROL SECRETO</text>
+      <rect x="0" y="0" width="100" height="140" rx="8" fill="#1e1a17" stroke="#574e44" stroke-width="2"/>
+      <rect x="8" y="8" width="84" height="124" rx="5" fill="none" stroke="#d99b26" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.55"/>
+      <circle cx="50" cy="64" r="24" fill="#14110e" stroke="#d99b26" stroke-width="1.8"/>
+      <text x="50" y="74" text-anchor="middle" fill="#f5c259" font-size="28" font-weight="900" font-family="Georgia, serif">?</text>
+      <text x="50" y="114" text-anchor="middle" fill="#ada294" font-size="8.5" font-weight="700" font-family="system-ui, sans-serif">ROL SECRETO</text>
     </svg>`;
   }
 

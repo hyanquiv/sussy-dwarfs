@@ -538,7 +538,7 @@ function renderRulesTabContent(tab) {
         <div class="rules-card-showcase">
           <div class="mini-art">${renderPathCardSvg(sampleDead)}</div>
           <strong>Callejón sin Salida</strong>
-          <span>Bloqueado en el centro con una X roja. No deja pasar el túnel.</span>
+          <span>Raíles cortados con topes de madera y escombros en el centro. No deja pasar el túnel.</span>
         </div>
         <div class="rules-card-showcase">
           <div class="mini-art">${renderGoalBackSvg(0)}</div>

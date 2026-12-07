@@ -1,5 +1,5 @@
 import { renderPathCardSvg } from './svg.js';
-import { getValidPlacementsClient } from './boardRules.js';
+import { computeBoardReachabilityClient, getValidPlacementsClient } from './boardRules.js';
 
 const GAP = 4;
 
@@ -347,7 +347,9 @@ export class BoardController {
       }
     }
 
-    // 2. Render all placed tiles (Start, Paths, Goals)
+    // 2. Render all placed tiles (Start, Paths, Goals) with torchlight connectivity illumination
+    const { reachableConnected, reachableAll } = computeBoardReachabilityClient(board);
+
     for (const tile of Object.values(board)) {
       const key = `${tile.x},${tile.y}`;
       const el = document.createElement('div');
@@ -355,6 +357,27 @@ export class BoardController {
       el.dataset.coord = key;
       el.style.left = `${tile.x * stepX}px`;
       el.style.top = `${tile.y * stepY}px`;
+
+      const isHiddenGoal = Boolean(tile.isGoal && !tile.revealed);
+      if (tile.isStart) {
+        el.classList.add('tile-lit', 'tile-start');
+      } else if (isHiddenGoal) {
+        el.classList.add('tile-goal-hidden');
+      } else if (reachableConnected.has(key)) {
+        el.classList.add('tile-lit');
+        if (tile.isGoal && tile.goalType === 'gold') {
+          el.classList.add('tile-gold');
+        }
+      } else if (reachableAll.has(key)) {
+        // Dead-end directly attached to an active lit tunnel
+        el.classList.add('tile-dead-attached');
+      } else {
+        // Disconnected from Start (e.g. severed by Rockfall or isolated)
+        el.classList.add('tile-disconnected');
+        if (!isRockfallMode && !isMapMode) {
+          el.title = 'Túnel desconectado del inicio';
+        }
+      }
 
       if (this.recentlyPlacedKey === key) {
         el.classList.add('anim-tile-placed');

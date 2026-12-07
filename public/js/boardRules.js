@@ -36,13 +36,17 @@ function isFaceUp(tile) {
   return Boolean(tile && (!tile.isGoal || tile.revealed));
 }
 
-export function computeReachableConnected(board) {
-  const reachable = new Set();
+export function computeBoardReachabilityClient(board) {
+  const reachableConnected = new Set();
+  const reachableAll = new Set();
   const startKey = coordKey(0, 0);
-  if (!board || !board[startKey]) return reachable;
+  if (!board || !board[startKey]) {
+    return { reachableConnected, reachableAll };
+  }
 
   const queue = [{ x: 0, y: 0, key: startKey }];
-  reachable.add(startKey);
+  reachableConnected.add(startKey);
+  reachableAll.add(startKey);
 
   while (queue.length > 0) {
     const { x, y, key } = queue.shift();
@@ -60,13 +64,18 @@ export function computeReachableConnected(board) {
       const nOpenings = getRotatedOpenings(neighbor.openings, neighbor.rotation || 0);
       if (!nOpenings[opp]) continue;
 
-      if (neighbor.connected && !reachable.has(nKey)) {
-        reachable.add(nKey);
+      reachableAll.add(nKey);
+      if (neighbor.connected && !reachableConnected.has(nKey)) {
+        reachableConnected.add(nKey);
         queue.push({ x: nx, y: ny, key: nKey });
       }
     }
   }
-  return reachable;
+  return { reachableConnected, reachableAll };
+}
+
+export function computeReachableConnected(board) {
+  return computeBoardReachabilityClient(board).reachableConnected;
 }
 
 export function canPlacePathCardClient(board, card, x, y, rotation = 0, preReachable = null) {

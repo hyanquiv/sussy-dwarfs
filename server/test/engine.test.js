@@ -653,3 +653,178 @@ test('Default BGM volume is 0.01 (1%) in audio engine and HTML sliders', async (
   assert.deepEqual(bgmValueLabels, ['1%', '1%']);
 });
 
+test('Unanimous end-round vote: only when deck is empty, cancellable, cancels on treasure, awards saboteurs on unanimity', () => {
+  const room = new GameRoom('VOTE');
+  const host = room.addPlayer('Ana', 's0');
+  room.addPlayer('Luis', 's1');
+  room.addPlayer('Sofi', 's2');
+  room.addPlayer('Mateo', 's3');
+  room.startGame(host.id);
+  const [p0, p1, p2, p3] = room.players;
+
+  // Deterministic roles: 1 saboteur (p1) -> normal payout = 4 nuggets
+  p0.role = ROLES.MINER;
+  p1.role = ROLES.SABOTEUR;
+  p2.role = ROLES.MINER;
+  p3.role = ROLES.MINER;
+
+  // Deck still has cards -> vote option inactive and rejected by server
+  assert.ok(room.deck.length > 0);
+  assert.equal(room.getStateForPlayer(p0.id).endRoundVote.active, false);
+  assert.throws(() => room.toggleEndRoundVote(p0.id), /mazo está vacío/);
+
+  // Empty the deck -> vote option becomes active!
+  room.deck = [];
+  const stateEmpty = room.getStateForPlayer(p0.id);
+  assert.equal(stateEmpty.deckCount, 0);
+  assert.equal(stateEmpty.endRoundVote.active, true);
+  assert.equal(stateEmpty.endRoundVote.voteCount, 0);
+  assert.equal(stateEmpty.endRoundVote.totalPlayers, 4);
+  assert.equal(stateEmpty.endRoundVote.myVote, false);
+
+  // Any player (even off-turn p2!) can cast and cancel their vote
+  const ev1 = room.toggleEndRoundVote(p2.id);
+  assert.equal(ev1[0].type, 'end_round_vote_updated');
+  assert.equal(ev1[0].voted, true);
+  assert.equal(ev1[0].voteCount, 1);
+  assert.equal(room.getStateForPlayer(p2.id).endRoundVote.myVote, true);
+  assert.equal(room.getStateForPlayer(p0.id).endRoundVote.myVote, false);
+
+  // p2 changes mind and cancels vote
+  const evCancel = room.toggleEndRoundVote(p2.id);
+  assert.equal(evCancel[0].voted, false);
+  assert.equal(evCancel[0].voteCount, 0);
+  assert.equal(room.getStateForPlayer(p2.id).endRoundVote.myVote, false);
+
+  // Partial vote (3 of 4) must NOT end the round
+  room.toggleEndRoundVote(p0.id);
+  room.toggleEndRoundVote(p1.id);
+  room.toggleEndRoundVote(p2.id);
+  assert.equal(room.phase, 'playing');
+  assert.equal(room.endRoundVotes.size, 3);
+
+  // If a player connects the treasure while vote is active, vote cancels and Miners win normally!
+  room.board[coordKey(8, 0)].goalType = 'gold';
+  room.board[coordKey(8, 0)].openings = { N: true, E: true, S: true, W: true };
+  room.board[coordKey(8, 0)].revealed = false;
+  for (let x = 1; x <= 6; x++) {
+    room.board[coordKey(x, 0)] = {
+      id: `v_bridge_${x}`,
+      kind: 'path',
+      openings: { N: false, E: true, S: false, W: true },
+      connected: true,
+      rotation: 0,
+      revealed: true,
+      x,
+      y: 0,
+    };
+  }
+  room.currentPlayerIndex = 0;
+  p0.hand[0] = { id: 'v_win', kind: 'path', openings: { N: false, E: true, S: false, W: true }, connected: true };
+  room.playPathCard(p0.id, { cardId: 'v_win', x: 7, y: 0, rotation: 0 });
+  assert.equal(room.phase, 'gold_draft');
+  assert.equal(room.endRoundVotes.size, 0);
+  assert.equal(room.getStateForPlayer(p0.id).endRoundVote.active, false);
+
+  // Finish gold draft and start Round 2
+  while (room.phase === 'gold_draft') {
+    const pickerId = room.goldDraft.currentPickerId;
+    room.pickGoldCard(pickerId, { goldCardId: room.goldDraft.availableCards[0].id });
+  }
+  room.advanceAfterRound(host.id);
+  assert.equal(room.round, 2);
+
+  // Round 2: deterministic 2 saboteurs (p1, p3) -> 3 nuggets each on unanimous agreement!
+  p0.role = ROLES.MINER;
+  p1.role = ROLES.SABOTEUR;
+  p2.role = ROLES.MINER;
+  p3.role = ROLES.SABOTEUR;
+  const p1GoldBefore = p1.goldCards.reduce((s, c) => s + c.value, 0);
+  const p3GoldBefore = p3.goldCards.reduce((s, c) => s + c.value, 0);
+
+  room.deck = [];
+  const totalHandCardsBefore = room.players.reduce((s, p) => s + p.hand.length, 0);
+  const discardBefore = room.discardCount;
+  assert.ok(totalHandCardsBefore > 0);
+
+  // All 4 players vote in favor -> unanimity reached!
+  room.toggleEndRoundVote(p0.id);
+  room.toggleEndRoundVote(p1.id);
+  room.toggleEndRoundVote(p2.id);
+  const finalEvents = room.toggleEndRoundVote(p3.id);
+
+  assert.equal(finalEvents[0].type, 'end_round_agreed');
+  assert.equal(finalEvents[0].discardedCards, totalHandCardsBefore);
+  assert.equal(finalEvents[1].type, 'round_ended');
+  assert.equal(finalEvents[1].winnerTeam, 'saboteurs');
+
+  // All hands discarded and discardCount updated
+  assert.ok(room.players.every((p) => p.hand.length === 0));
+  assert.equal(room.discardCount, discardBefore + totalHandCardsBefore);
+  assert.equal(room.phase, 'round_end');
+  assert.equal(room.endRoundVotes.size, 0);
+
+  // Exact log entry recorded
+  const agreedLog = room.actionLog.find((l) => l.type === 'end_round_agreed');
+  assert.ok(agreedLog);
+  assert.equal(agreedLog.icon, 'white_flag');
+  assert.equal(agreedLog.text, 'Todos acordaron terminar la ronda (sin ruta posible)');
+
+  // Saboteurs got their normal 3-nugget payout (2 saboteurs = 3 nuggets each)
+  assert.equal(p1.goldCards.reduce((s, c) => s + c.value, 0), p1GoldBefore + 3);
+  assert.equal(p3.goldCards.reduce((s, c) => s + c.value, 0), p3GoldBefore + 3);
+
+  room.clearTurnTimer();
+});
+
+test('2D flat Mine Rock theme: no 2.5D board tilt, reachability lighting, and valid SVG rails on all path cards', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync(new URL('../../public/css/styles.css', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
+
+  // Strictly NO 2.5D tilt or 2D/2.5D toggle button
+  assert.doesNotMatch(css, /rotateX\s*\(/i);
+  assert.doesNotMatch(html, /2\.5D/i);
+
+  // Discreet vote button exists with exact tooltip text
+  assert.match(
+    html,
+    /Si todos aceptan, se descartan las manos restantes y ganan los saboteadores/
+  );
+
+  // Client reachability distinguishes connected tunnels from rockfall-severed tunnels
+  const { computeBoardReachabilityClient } = await import('../../public/js/boardRules.js');
+  const board = {
+    '0,0': { x: 0, y: 0, isStart: true, revealed: true, connected: true, rotation: 0, openings: { N: true, E: true, S: true, W: true } },
+    '1,0': { x: 1, y: 0, revealed: true, connected: true, rotation: 0, openings: { N: false, E: true, S: false, W: true } },
+    // (2,0) was removed by Rockfall -> (3,0) and (4,0) are now disconnected!
+    '3,0': { x: 3, y: 0, revealed: true, connected: true, rotation: 0, openings: { N: false, E: true, S: false, W: true } },
+    '4,0': { x: 4, y: 0, revealed: true, connected: false, rotation: 0, openings: { N: false, E: true, S: false, W: true } },
+  };
+  const { reachableConnected, reachableAll } = computeBoardReachabilityClient(board);
+  assert.equal(reachableConnected.has('0,0'), true);
+  assert.equal(reachableConnected.has('1,0'), true);
+  assert.equal(reachableConnected.has('3,0'), false);
+  assert.equal(reachableAll.has('3,0'), false);
+  assert.equal(reachableAll.has('4,0'), false);
+
+  // Verify SVG generation for Start, Goals, and all 40 playable path cards (open + dead-end)
+  const { renderPathCardSvg } = await import('../../public/js/svg.js');
+  const startSvg = renderPathCardSvg(createStartCard());
+  assert.match(startSvg, /tunnel-rails/);
+  assert.doesNotMatch(startSvg, /opacity="[^"]*"[^>]*opacity="/);
+
+  const playablePaths = createPlayableDeck().filter((c) => c.kind === 'path');
+  assert.equal(playablePaths.length, 40);
+  for (const card of playablePaths) {
+    const svg = renderPathCardSvg(card);
+    assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'));
+    if (card.connected) {
+      assert.match(svg, /class="tunnel-rails"/);
+    } else {
+      assert.match(svg, /class="tunnel-rails-dead"/);
+      assert.match(svg, /class="dead-end-rubble"/);
+    }
+  }
+});
+
