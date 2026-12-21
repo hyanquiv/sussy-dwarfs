@@ -4,11 +4,15 @@ import { getValidActionTargets, getValidPlacementsClient } from './boardRules.js
 import { describeCard, GOAL_NAMES, ROLE_INFO, TOOL_NAMES, TOOLS } from './constants.js';
 import {
   showToast,
+  spawnDefeatDustFall,
   spawnDustBurstAt,
   spawnFlyingTool,
   spawnGoldExplosion,
+  spawnGoldPathSparkle,
   spawnMapEyeAt,
   spawnRockfallAt,
+  spawnTreasureArrivalBurst,
+  spawnUnreachedCrimsonDust,
 } from './effects.js';
 import {
   closeDialog,
@@ -86,6 +90,18 @@ let turnTimerInterval = null;
 let lastClockTickKey = null;
 let suppressClockUntilState = false;
 
+// Fixed 15s Gold Draft timer state (independent of turn timer)
+let localGoldPickEndsAt = null;
+let goldPickTotalDurationMs = 15000;
+let lastServerGoldPickEndsAt = null;
+let goldDraftTimerInterval = null;
+let lastGoldClockTickKey = null;
+let suppressGoldClockUntilState = false;
+
+// Round-end board closing animation sequence state (~2.7s before opening modal)
+let roundEndSequenceActive = false;
+let lastAnimatedRoundEndNum = 0;
+
 // DOM Refs
 const viewWelcome = document.getElementById('view-welcome');
 const viewLobby = document.getElementById('view-lobby');
@@ -162,6 +178,7 @@ socket.on('connect', () => {
 
 socket.on('disconnect', () => {
   stopTurnTimerLoop();
+  stopGoldDraftTimerLoop();
   updateConnectionIndicator('warn', 'Reconectando al túnel...');
 });
 
@@ -171,6 +188,10 @@ socket.on('connect_error', () => {
 
 socket.on('room:kicked', ({ reason }) => {
   stopTurnTimerLoop();
+  stopGoldDraftTimerLoop();
+  roundEndSequenceActive = false;
+  lastAnimatedRoundEndNum = 0;
+  boardController.clearRoundEndEffects();
   clearSession();
   gameState = null;
   selectedCardId = null;
@@ -184,12 +205,17 @@ socket.on('game:state', (state) => {
   const prevRound = gameState?.round || 0;
   gameState = state;
 
-  // Reset board view & flip trackers on fresh round start
+  // Reset board view, round-end visual FX & flip trackers on fresh round start
   if (state.round !== prevRound && state.phase === 'playing') {
     resetRoundFlipTracker();
+    roundEndSequenceActive = false;
+    boardController.clearRoundEndEffects();
     boardController.hasCenteredOnce = false;
     selectedCardId = null;
     selectedRotation = 0;
+  } else if (state.phase === 'playing' && prevPhase && prevPhase !== 'playing') {
+    roundEndSequenceActive = false;
+    boardController.clearRoundEndEffects();
   }
 
   // Clear selected card if no longer in hand or no longer our turn
@@ -216,19 +242,58 @@ socket.on('game:state', (state) => {
   // Update views
   if (state.phase === 'lobby') {
     stopTurnTimerLoop();
+    stopGoldDraftTimerLoop();
+    roundEndSequenceActive = false;
+    lastAnimatedRoundEndNum = 0;
+    boardController.clearRoundEndEffects();
     localTurnEndsAt = null;
     lastServerTurnEndsAt = null;
     lastClockTickKey = null;
     hideRoundModal();
     showView('lobby');
     renderLobby(state);
-  } else {
-    showView('game');
+    return;
+  }
+
+  showView('game');
+
+  const isRoundEndPhase = state.phase === 'gold_draft' || state.phase === 'round_end';
+  const isLiveRoundTransition =
+    prevPhase === 'playing' && isRoundEndPhase && lastAnimatedRoundEndNum !== state.round;
+
+  if (isLiveRoundTransition) {
+    lastAnimatedRoundEndNum = state.round;
+    roundEndSequenceActive = true;
+    closeDialog();
+    hideRoundModal();
     renderGame(state);
     syncTurnTimerFromState(state);
-    if (prevPhase === 'lobby') {
-      requestAnimationFrame(() => boardController.centerBoard(state.board));
-    }
+    syncGoldDraftTimerFromState(state);
+    startRoundEndBoardSequence(state);
+    return;
+  }
+
+  // If someone already picked gold while an animation was still running, open modal promptly
+  if (
+    roundEndSequenceActive &&
+    (state.phase === 'game_over' ||
+      (state.phase === 'gold_draft' && (state.goldDraft?.pickedCount || 0) > 0))
+  ) {
+    roundEndSequenceActive = false;
+    boardController.applyStaticRoundEndState(state);
+  }
+
+  // If joining/reconnecting directly into an already-ended round, show persistent board end state immediately
+  if (!prevPhase && isRoundEndPhase) {
+    lastAnimatedRoundEndNum = state.round;
+    boardController.applyStaticRoundEndState(state);
+  }
+
+  renderGame(state);
+  syncTurnTimerFromState(state);
+  syncGoldDraftTimerFromState(state);
+  if (prevPhase === 'lobby') {
+    requestAnimationFrame(() => boardController.centerBoard(state.board));
   }
 });
 
@@ -340,6 +405,10 @@ function updateUrlRoomParam(code) {
 
 document.getElementById('btn-leave-room').addEventListener('click', () => {
   stopTurnTimerLoop();
+  stopGoldDraftTimerLoop();
+  roundEndSequenceActive = false;
+  lastAnimatedRoundEndNum = 0;
+  boardController.clearRoundEndEffects();
   socket.emit('room:leave', {}, () => {
     clearSession();
     gameState = null;
@@ -478,8 +547,10 @@ function getRoundModalCallbacks() {
   return {
     onPickGold: (goldCardId) => {
       sound.click();
+      suppressGoldClockUntilState = true;
       socket.emit('game:pickGold', { goldCardId }, (res) => {
         if (!res?.ok) {
+          suppressGoldClockUntilState = false;
           sound.error();
           showToast(res?.error || 'No se pudo elegir esa carta de oro.', 'error');
         }
@@ -500,7 +571,63 @@ function getRoundModalCallbacks() {
     onMinimizeRoundOverlay: () => {
       renderTurnBanner(gameState);
     },
+    onOverlayRestored: () => {
+      updateGoldDraftTimerDisplay();
+    },
   };
+}
+
+function startRoundEndBoardSequence(state) {
+  const summary = state.roundSummary || {};
+  const winnerTeam = summary.winnerTeam;
+  const isTreasureWin = winnerTeam === 'miners' || winnerTeam === 'selfish';
+
+  const finishSequence = () => {
+    roundEndSequenceActive = false;
+    if (gameState && ['gold_draft', 'round_end', 'game_over'].includes(gameState.phase)) {
+      renderTurnBanner(gameState);
+      renderRoundOrGameOverModal(gameState, getRoundModalCallbacks());
+      updateGoldDraftTimerDisplay();
+    }
+  };
+
+  if (isTreasureWin) {
+    boardController.playVictoryPathSequence(state.board, summary.winningPath, {
+      winnerTeam,
+      onStep: (idx, total, _node, screenPt) => {
+        sound.railStep(idx, total);
+        if (idx > 0) {
+          spawnGoldPathSparkle(screenPt.x, screenPt.y);
+        }
+      },
+      onArrival: (_goalNode, screenPt) => {
+        sound.revealGold();
+        spawnTreasureArrivalBurst(screenPt.x, screenPt.y);
+      },
+      onComplete: finishSequence,
+    });
+  } else {
+    boardController.playDefeatSequence(state.board, summary.unreachedGoldGoal || null, {
+      winnerTeam,
+      onStart: (viewportEl) => {
+        sound.mineBlackout();
+        spawnDefeatDustFall(viewportEl, 28);
+      },
+      onDustWave: (viewportEl) => {
+        spawnDefeatDustFall(viewportEl, 18);
+      },
+      onRevealUnreachedGold: (_goal, pt) => {
+        sound.unreachedGoldReveal();
+        spawnUnreachedCrimsonDust(pt.x, pt.y);
+      },
+      onRequestRerender: () => {
+        if (gameState) {
+          boardController.render(gameState, null);
+        }
+      },
+      onComplete: finishSequence,
+    });
+  }
 }
 function getSelectedCard() {
   if (!selectedCardId || !gameState?.me?.hand) return null;
@@ -525,8 +652,10 @@ function renderGame(state) {
   const selCard = getSelectedCard();
   boardController.render(state, selCard ? { card: selCard, rotation: selectedRotation } : null);
 
-  // Round End / Gold Draft / Game Over overlays
-  renderRoundOrGameOverModal(state, getRoundModalCallbacks());
+  // Round End / Gold Draft / Game Over overlays (deferred until ~2.7s board closing animation ends)
+  if (!roundEndSequenceActive) {
+    renderRoundOrGameOverModal(state, getRoundModalCallbacks());
+  }
 }
 
 function renderDeckCounter(state) {
@@ -579,6 +708,15 @@ function renderTurnBanner(state) {
 
   if (state.phase === 'gold_draft' || state.phase === 'round_end') {
     banner.classList.add('is-my-turn');
+    if (roundEndSequenceActive) {
+      const winnerTeam = state.roundSummary?.winnerTeam;
+      const isTreasureWin = winnerTeam === 'miners' || winnerTeam === 'selfish';
+      titleEl.textContent = isTreasureWin
+        ? '✨ ¡Tesoro conectado! Recorriendo el túnel al oro...'
+        : '🌑 ¡Fin de ronda! La mina se apaga...';
+      subEl.textContent = 'Mostrando el cierre de la ronda sobre el tablero...';
+      return;
+    }
     titleEl.textContent =
       state.phase === 'gold_draft'
         ? '🪙 Reparto de oro en curso — Haz clic aquí para volver al resumen'
@@ -869,6 +1007,93 @@ function updateTurnTimerDisplay() {
         isTock: halfStep % 2 === 1,
         urgent: true,
       });
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Fixed 15-Second Authoritative Gold Draft Timer Loop (Strict UI Differentiation)
+// ---------------------------------------------------------------------------
+function stopGoldDraftTimerLoop() {
+  if (goldDraftTimerInterval) {
+    clearInterval(goldDraftTimerInterval);
+    goldDraftTimerInterval = null;
+  }
+}
+
+function startGoldDraftTimerLoop() {
+  if (goldDraftTimerInterval) return;
+  goldDraftTimerInterval = setInterval(updateGoldDraftTimerDisplay, 50);
+}
+
+function syncGoldDraftTimerFromState(state) {
+  const draft = state?.goldDraft;
+  if (state?.phase !== 'gold_draft' || !draft || typeof draft.pickEndsAt !== 'number') {
+    stopGoldDraftTimerLoop();
+    localGoldPickEndsAt = null;
+    lastServerGoldPickEndsAt = null;
+    lastGoldClockTickKey = null;
+    suppressGoldClockUntilState = false;
+    return;
+  }
+
+  const sec = Number(draft.pickDurationSec) || 15;
+  goldPickTotalDurationMs = sec * 1000;
+
+  const serverNow = typeof state.serverNow === 'number' ? state.serverNow : Date.now();
+  const remainingAtServer = Math.max(0, draft.pickEndsAt - serverNow);
+  localGoldPickEndsAt = Date.now() + remainingAtServer;
+
+  if (draft.pickEndsAt !== lastServerGoldPickEndsAt) {
+    lastServerGoldPickEndsAt = draft.pickEndsAt;
+    lastGoldClockTickKey = null;
+    suppressGoldClockUntilState = false;
+  }
+
+  updateGoldDraftTimerDisplay();
+  startGoldDraftTimerLoop();
+}
+
+function updateGoldDraftTimerDisplay() {
+  if (!gameState || gameState.phase !== 'gold_draft' || !gameState.goldDraft) return;
+  if (localGoldPickEndsAt === null || goldPickTotalDurationMs <= 0) return;
+
+  const timerEl = document.getElementById('gold-draft-timer');
+  const barEl = document.getElementById('gold-draft-timer-bar');
+  if (!timerEl || !barEl) return;
+
+  const rawRemainingMs = Math.max(0, localGoldPickEndsAt - Date.now());
+  const remainingMs = Math.min(goldPickTotalDurationMs, rawRemainingMs);
+  const pct = Math.max(0, Math.min(100, (remainingMs / goldPickTotalDurationMs) * 100));
+
+  barEl.style.width = `${pct.toFixed(2)}%`;
+
+  const isMyPick = gameState.goldDraft.currentPickerId === gameState.me?.id;
+  if (!isMyPick) {
+    // STRICT UI RULE: non-picking players see ONLY the smooth shrinking progress bar (NO seconds/numbers)
+    return;
+  }
+
+  const displaySec = Math.ceil(remainingMs / 1000);
+  const secEl = document.getElementById('gold-draft-timer-seconds');
+  if (secEl) {
+    secEl.textContent = `${displaySec}s`;
+  }
+
+  const isUrgent = displaySec <= 5;
+  timerEl.classList.toggle('is-urgent', isUrgent);
+
+  // Gentle urgent clock tick during the final 5 seconds for the active picker only
+  if (
+    isUrgent &&
+    remainingMs > 0 &&
+    !suppressGoldClockUntilState &&
+    !roundEndSequenceActive
+  ) {
+    const tickKey = `G:${displaySec}`;
+    if (tickKey !== lastGoldClockTickKey) {
+      lastGoldClockTickKey = tickKey;
+      sound.clockTick({ isTock: displaySec % 2 === 0, urgent: true });
     }
   }
 }
@@ -1601,8 +1826,9 @@ function handleGameEventFx(ev) {
     boardController.markRecentlyRevealed(ev.x, ev.y);
     const pt = boardController.getScreenCenterForCoord(ev.x, ev.y);
     if (ev.goalType === 'gold') {
-      sound.revealGold();
-      spawnGoldExplosion(pt.x, pt.y);
+      // Brief discovery sparkle on flip; full gold burst + fanfare fire when the rail runner arrives!
+      sound.map();
+      spawnGoldPathSparkle(pt.x, pt.y);
       showToast(`🏆 ¡${ev.actorName} encontró el TESORO DE ORO!`, 'success', 4500);
     } else {
       sound.revealStone();
@@ -1649,7 +1875,6 @@ function handleGameEventFx(ev) {
       );
     }
   } else if (ev.type === 'end_round_agreed') {
-    sound.revealStone();
     showToast('🏳️ Todos acordaron terminar la ronda (sin ruta posible).', 'info', 4000);
   } else if (ev.type === 'turn_timeout') {
     sound.turnTimeout();
@@ -1659,6 +1884,13 @@ function handleGameEventFx(ev) {
       selectedRotation = 0;
     }
     showToast(`⏱️ Tiempo agotado: ${ev.actorName} pasó turno automáticamente`, 'error', 3600);
+  } else if (ev.type === 'gold_pick_timeout') {
+    sound.turnTimeout();
+    showToast(
+      `⏱️ Tiempo agotado: ${ev.actorName} recibió una carta de oro al azar`,
+      'error',
+      3800
+    );
   } else if (ev.type === 'game_over') {
     sound.revealGold();
     spawnGoldExplosion(window.innerWidth / 2, window.innerHeight * 0.35);

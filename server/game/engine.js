@@ -22,6 +22,7 @@ import {
   chooseGoalRevealRotation,
   computeBoardConnectivity,
   coordKey,
+  findShortestPathToGold,
 } from './board.js';
 
 export const MAX_PLAYERS = 10;
@@ -29,6 +30,8 @@ export const MIN_PLAYERS = 3;
 export const MAX_ROUNDS = 3;
 export const DEFAULT_TURN_DURATION_SEC = 45;
 export const ALLOWED_TURN_DURATIONS = [30, 45, 60, 0]; // 0 = Sin límite
+export const GOLD_DRAFT_PICK_DURATION_SEC = 15;
+export const GOLD_DRAFT_INTRO_DELAY_MS = 2700;
 
 function makeId(prefix = 'id') {
   return `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
@@ -104,7 +107,14 @@ function takeGoldCardsForValue(goldDeck, targetValue) {
 }
 
 export class GameRoom {
-  constructor(code, { onTurnTimeout = null } = {}) {
+  constructor(
+    code,
+    {
+      onTurnTimeout = null,
+      onGoldDraftTimeout = null,
+      goldDraftIntroDelayMs = GOLD_DRAFT_INTRO_DELAY_MS,
+    } = {}
+  ) {
     this.code = code;
     this.createdAt = Date.now();
     this.phase = 'lobby'; // 'lobby' | 'playing' | 'gold_draft' | 'round_end' | 'game_over'
@@ -123,6 +133,10 @@ export class GameRoom {
     this.turnEndsAt = null;
     this._turnTimer = null;
     this.onTurnTimeout = onTurnTimeout;
+
+    this._goldDraftTimer = null;
+    this.onGoldDraftTimeout = onGoldDraftTimeout;
+    this.goldDraftIntroDelayMs = Math.max(0, Number(goldDraftIntroDelayMs) || 0);
 
     this.board = {};
     this.deck = [];
@@ -143,6 +157,78 @@ export class GameRoom {
       this._turnTimer = null;
     }
     this.turnEndsAt = null;
+  }
+
+  clearGoldDraftTimer() {
+    if (this._goldDraftTimer) {
+      clearTimeout(this._goldDraftTimer);
+      this._goldDraftTimer = null;
+    }
+    if (this.goldDraft) {
+      this.goldDraft.pickStartsAt = null;
+      this.goldDraft.pickEndsAt = null;
+    }
+  }
+
+  clearAllTimers() {
+    this.clearTurnTimer();
+    this.clearGoldDraftTimer();
+  }
+
+  /**
+   * Starts the fixed, mandatory 15-second server-authoritative timer for the current gold picker.
+   * Completely independent of options.turnDurationSec (always active even if turns are "Sin límite").
+   */
+  _startGoldDraftTimer(durationMsOverride = null, { introDelayMs = 0 } = {}) {
+    this.clearGoldDraftTimer();
+    if (this.phase !== 'gold_draft' || !this.goldDraft) return;
+
+    const hasOverride = typeof durationMsOverride === 'number' && durationMsOverride > 0;
+    const durationMs = hasOverride
+      ? durationMsOverride
+      : GOLD_DRAFT_PICK_DURATION_SEC * 1000;
+    const delayMs = hasOverride ? 0 : Math.max(0, Number(introDelayMs) || 0);
+
+    const now = Date.now();
+    const pickStartsAt = now + delayMs;
+    const pickEndsAt = pickStartsAt + durationMs;
+
+    this.goldDraft.pickDurationSec = GOLD_DRAFT_PICK_DURATION_SEC;
+    this.goldDraft.pickStartsAt = pickStartsAt;
+    this.goldDraft.pickEndsAt = pickEndsAt;
+
+    this._goldDraftTimer = setTimeout(() => {
+      this._handleGoldDraftTimeout();
+    }, delayMs + durationMs);
+    if (typeof this._goldDraftTimer.unref === 'function') {
+      this._goldDraftTimer.unref();
+    }
+  }
+
+  _handleGoldDraftTimeout() {
+    this._goldDraftTimer = null;
+    if (this.phase !== 'gold_draft' || !this.goldDraft) return;
+    const events = this.autoPickGoldOnTimeout();
+    if (events && typeof this.onGoldDraftTimeout === 'function') {
+      this.onGoldDraftTimeout(this, events);
+    }
+  }
+
+  /**
+   * Server-authoritative gold draft timeout action: automatically assigns 1 random
+   * available gold card to the active picker, logs it, and advances the draft.
+   */
+  autoPickGoldOnTimeout() {
+    if (this.phase !== 'gold_draft' || !this.goldDraft) return null;
+    if (this.goldDraft.availableCards.length === 0) {
+      this.clearGoldDraftTimer();
+      return null;
+    }
+
+    const pickerId = this.goldDraft.currentPickerId;
+    const randIdx = crypto.randomInt(0, this.goldDraft.availableCards.length);
+    const chosen = this.goldDraft.availableCards[randIdx];
+    return this._applyGoldPick(pickerId, chosen.id, { timedOut: true });
   }
 
   _startTurnTimer(durationMsOverride = null) {
@@ -394,6 +480,7 @@ export class GameRoom {
   }
 
   setupRound(roundNumber, startingPlayerIndex) {
+    this.clearGoldDraftTimer();
     this.round = roundNumber;
     this.phase = 'playing';
     this.goldDraft = null;
@@ -830,7 +917,10 @@ export class GameRoom {
 
   _finishRoundWithTreasure(connector) {
     this.clearTurnTimer();
+    this.clearGoldDraftTimer();
     this.endRoundVotes.clear();
+
+    const winningPath = findShortestPathToGold(this.board);
 
     // Optional Rule 2: Selfish Dwarf wins alone if THEY made the final connection!
     if (this.options.selfishDwarf && connector.role === ROLES.SELFISH) {
@@ -851,6 +941,8 @@ export class GameRoom {
         unusedRole: this.unusedRole,
         roleReveals: this._buildRoleReveals(),
         goldAwardedThisRound: awardedMap,
+        winningPath,
+        unreachedGoldGoal: null,
       };
 
       this.addLog(
@@ -863,6 +955,7 @@ export class GameRoom {
         type: 'round_ended',
         winnerTeam: 'selfish',
         round: this.round,
+        winningPath,
       };
     }
 
@@ -908,6 +1001,8 @@ export class GameRoom {
         unusedRole: this.unusedRole,
         roleReveals: this._buildRoleReveals(),
         goldAwardedThisRound: {},
+        winningPath,
+        unreachedGoldGoal: null,
       };
       this.addLog(
         'round_end',
@@ -918,10 +1013,11 @@ export class GameRoom {
         type: 'round_ended',
         winnerTeam: 'miners',
         round: this.round,
+        winningPath,
       };
     }
 
-    // Start interactive private Gold Draft in counter-clockwise order!
+    // Start interactive private Gold Draft in counter-clockwise order with fixed 15s timer!
     this.phase = 'gold_draft';
     this.goldDraft = {
       winnerTeam: 'miners',
@@ -936,7 +1032,12 @@ export class GameRoom {
       totalToDistribute: drawnGold.length,
       pickedCount: 0,
       awardedCounts: Object.fromEntries(eligiblePlayerIds.map((id) => [id, 0])),
+      pickDurationSec: GOLD_DRAFT_PICK_DURATION_SEC,
+      pickStartsAt: null,
+      pickEndsAt: null,
     };
+
+    this._startGoldDraftTimer(null, { introDelayMs: this.goldDraftIntroDelayMs });
 
     this.roundSummary = {
       round: this.round,
@@ -948,6 +1049,8 @@ export class GameRoom {
       unusedRole: this.unusedRole,
       roleReveals: this._buildRoleReveals(),
       goldAwardedThisRound: {},
+      winningPath,
+      unreachedGoldGoal: null,
     };
 
     this.addLog(
@@ -961,6 +1064,7 @@ export class GameRoom {
       winnerTeam: 'miners',
       round: this.round,
       currentPickerId: this.goldDraft.currentPickerId,
+      winningPath,
     };
   }
 
@@ -977,22 +1081,45 @@ export class GameRoom {
       throw new Error('Carta de oro no válida.');
     }
 
+    return this._applyGoldPick(playerId, goldCardId, { timedOut: false });
+  }
+
+  _applyGoldPick(playerId, goldCardId, { timedOut = false } = {}) {
+    if (this.phase !== 'gold_draft' || !this.goldDraft) {
+      throw new Error('No hay un reparto de oro activo en este momento.');
+    }
+    const cardIdx = this.goldDraft.availableCards.findIndex((c) => c.id === goldCardId);
+    if (cardIdx === -1) {
+      throw new Error('Carta de oro no válida.');
+    }
+
+    this.clearGoldDraftTimer();
+
     const picker = this.getPlayerById(playerId);
     const [chosen] = this.goldDraft.availableCards.splice(cardIdx, 1);
     picker.goldCards.push(chosen);
     this.goldDraft.pickedCount++;
     this.goldDraft.awardedCounts[playerId] = (this.goldDraft.awardedCounts[playerId] || 0) + 1;
 
-    this.addLog(
-      'gold_pick',
-      `${picker.name} tomó una carta de oro en secreto.`,
-      'gold',
-      { actorId: picker.id }
-    );
+    if (timedOut) {
+      this.addLog(
+        'gold_timeout',
+        `Tiempo agotado: ${picker.name} recibió una carta de oro al azar.`,
+        'timeout',
+        { actorId: picker.id, autoRandom: true }
+      );
+    } else {
+      this.addLog(
+        'gold_pick',
+        `${picker.name} tomó una carta de oro en secreto.`,
+        'gold',
+        { actorId: picker.id }
+      );
+    }
 
     const events = [
       {
-        type: 'gold_picked',
+        type: timedOut ? 'gold_pick_timeout' : 'gold_picked',
         actorId: picker.id,
         actorName: picker.name,
         remainingCount: this.goldDraft.availableCards.length,
@@ -1013,12 +1140,14 @@ export class GameRoom {
         type: 'round_ended',
         winnerTeam: 'miners',
         round: this.round,
+        fromGoldDraft: true,
       });
     } else {
       this.goldDraft.currentEligibleIdx =
         (this.goldDraft.currentEligibleIdx + 1) % this.goldDraft.eligiblePlayerIds.length;
       this.goldDraft.currentPickerId =
         this.goldDraft.eligiblePlayerIds[this.goldDraft.currentEligibleIdx];
+      this._startGoldDraftTimer();
     }
 
     return events;
@@ -1103,7 +1232,26 @@ export class GameRoom {
 
   _finishRoundWithoutTreasure({ agreedEnd = false } = {}) {
     this.clearTurnTimer();
+    this.clearGoldDraftTimer();
     this.endRoundVotes.clear();
+
+    // Automatically reveal the goal card containing the unreached treasure so everyone sees where it was
+    let unreachedGoldGoal = null;
+    const goldGoalTile = Object.values(this.board).find(
+      (tile) => tile && tile.isGoal && tile.goalType === 'gold'
+    );
+    if (goldGoalTile) {
+      if (!goldGoalTile.revealed) {
+        goldGoalTile.revealed = true;
+        goldGoalTile.rotation = 0;
+        goldGoalTile.unreached = true;
+      }
+      unreachedGoldGoal = {
+        x: goldGoalTile.x,
+        y: goldGoalTile.y,
+        goalIndex: goldGoalTile.goalIndex,
+      };
+    }
 
     const saboteurs = this.players.filter((p) => p.role === ROLES.SABOTEUR);
     const payout = getSaboteurPayout(saboteurs.length);
@@ -1131,6 +1279,8 @@ export class GameRoom {
         unusedRole: this.unusedRole,
         roleReveals: this._buildRoleReveals(),
         goldAwardedThisRound: {},
+        winningPath: [],
+        unreachedGoldGoal,
       };
       this.addLog(
         'round_end',
@@ -1151,6 +1301,8 @@ export class GameRoom {
         unusedRole: this.unusedRole,
         roleReveals: this._buildRoleReveals(),
         goldAwardedThisRound: awardedMap,
+        winningPath: [],
+        unreachedGoldGoal,
       };
       this.addLog(
         'round_end',
@@ -1163,6 +1315,7 @@ export class GameRoom {
       type: 'round_ended',
       winnerTeam: saboteurs.length > 0 ? 'saboteurs' : 'none',
       round: this.round,
+      unreachedGoldGoal,
     };
   }
 
@@ -1179,7 +1332,7 @@ export class GameRoom {
     }
 
     if (this.round >= this.maxRounds) {
-      this.clearTurnTimer();
+      this.clearAllTimers();
       this.phase = 'game_over';
       this.addLog('game_over', '¡Fin de la partida! Se revelan las pepitas de oro acumuladas.', 'trophy');
       return [{ type: 'game_over' }];
@@ -1231,7 +1384,7 @@ export class GameRoom {
     if (!actor || !actor.isHost) {
       throw new Error('Solo el anfitrión puede reiniciar la partida.');
     }
-    this.clearTurnTimer();
+    this.clearAllTimers();
     this.phase = 'lobby';
     this.round = 0;
     this.board = {};
@@ -1316,6 +1469,7 @@ export class GameRoom {
           goalIndex: tile.goalIndex ?? null,
           goalType: tile.isGoal ? tile.goalType : null,
           revealed: true,
+          unreached: Boolean(tile.unreached),
         };
       }
     }
@@ -1352,6 +1506,9 @@ export class GameRoom {
         totalToDistribute: this.goldDraft.totalToDistribute,
         pickedCount: this.goldDraft.pickedCount,
         awardedCounts: this.goldDraft.awardedCounts,
+        pickDurationSec: this.goldDraft.pickDurationSec,
+        pickStartsAt: this.goldDraft.pickStartsAt,
+        pickEndsAt: this.goldDraft.pickEndsAt,
         // ONLY the active picking miner sees the gold card values!
         availableCards: isMyPick ? this.goldDraft.availableCards : null,
       };

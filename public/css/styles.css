@@ -1649,10 +1649,194 @@ input {
   left: 0;
   transform-origin: 0 0;
   will-change: transform;
+  z-index: 4;
 }
 
 .board-grid {
   position: relative;
+}
+
+/* World-space overlay layer inside #board-world (inherits pan & zoom) */
+.board-fx-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 18;
+}
+
+.board-winning-svg {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.win-rail-aura {
+  fill: none;
+  stroke: rgba(245, 194, 89, 0.72);
+  stroke-width: 15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.win-rail-beam {
+  fill: none;
+  stroke: #facc15;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.win-rail-core {
+  fill: none;
+  stroke: #fef9c3;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.board-winning-svg.is-complete .win-rail-aura,
+.board-winning-svg.is-complete .win-rail-beam {
+  animation: winRailShimmer 1.8s ease-in-out infinite;
+}
+
+/* Illuminated SVG Minecart traveling along the winning rails */
+.board-gold-runner {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 22;
+  transition: opacity 0.45s ease, transform 0.35s ease;
+}
+
+.board-gold-runner.is-arrived {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(1.42);
+}
+
+.gold-runner-headlamp {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 78px;
+  height: 44px;
+  margin-top: -22px;
+  margin-left: -14px;
+  transform-origin: 14px 22px;
+  background: radial-gradient(
+    ellipse at 18% 50%,
+    rgba(254, 249, 195, 0.85) 0%,
+    rgba(250, 204, 21, 0.42) 45%,
+    transparent 82%
+  );
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.gold-runner-cart {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.92)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.75));
+}
+
+.board-goal-shockwave {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 4px solid #fef08a;
+  box-shadow: 0 0 26px rgba(250, 204, 21, 0.9), inset 0 0 18px rgba(254, 240, 138, 0.6);
+  pointer-events: none;
+  z-index: 21;
+  animation: goalShockwaveRing 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Cold shadowy blackout overlay on the board viewport when Miners fail */
+.board-defeat-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(15, 23, 42, 0.42) 0%, rgba(7, 11, 22, 0.78) 62%, rgba(3, 6, 12, 0.92) 100%);
+  transition: opacity 0.85s ease;
+}
+
+.board-viewport.board-defeat-flicker .board-defeat-vignette {
+  opacity: 0.42;
+}
+
+.board-viewport.board-defeat-extinguished .board-defeat-vignette {
+  opacity: 1;
+}
+
+.board-viewport.board-defeat-flicker .board-tile.tile-lit .board-tile-art {
+  animation: torchSputterFlicker 0.68s linear forwards;
+}
+
+.board-viewport.board-defeat-extinguished .board-cell {
+  opacity: 0.35;
+  transition: opacity 0.8s ease;
+}
+
+.board-viewport.board-defeat-extinguished .board-tile.tile-lit {
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.82);
+  transition: box-shadow 0.8s ease, opacity 0.8s ease;
+}
+
+.board-viewport.board-defeat-extinguished .board-tile.tile-lit::before {
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+
+.board-viewport.board-defeat-extinguished .board-tile:not(.tile-gold-unreached) .board-tile-art {
+  filter: saturate(0.22) brightness(0.44) contrast(1.04) hue-rotate(-16deg);
+  transition: filter 0.85s ease;
+}
+
+.board-viewport.board-defeat-extinguished .board-tile.tile-goal-hidden .board-tile-art {
+  filter: saturate(0.28) brightness(0.54) hue-rotate(-12deg);
+  transition: filter 0.85s ease;
+}
+
+/* Floating non-blocking closing sequence status banner over the board */
+.board-end-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  max-width: calc(100% - 32px);
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  pointer-events: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: endBannerIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.board-end-banner.is-victory {
+  background: linear-gradient(135deg, rgba(58, 34, 8, 0.92), rgba(28, 19, 8, 0.94));
+  border: 1.5px solid rgba(250, 204, 21, 0.85);
+  color: #fef3c7;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 24px rgba(245, 194, 89, 0.38);
+}
+
+.board-end-banner.is-defeat {
+  background: linear-gradient(135deg, rgba(24, 20, 28, 0.92), rgba(14, 15, 22, 0.95));
+  border: 1.5px solid rgba(185, 28, 28, 0.72);
+  color: #fecaca;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72), 0 0 22px rgba(153, 27, 27, 0.32);
 }
 
 .board-cell {
@@ -1762,6 +1946,73 @@ input {
   box-shadow:
     0 5px 18px rgba(0, 0, 0, 0.7),
     0 0 28px rgba(245, 194, 89, 0.56);
+}
+
+/* Winning shortest path continuous golden highlight */
+.board-tile.tile-win-path {
+  z-index: 9;
+  box-shadow:
+    0 0 0 2px rgba(250, 204, 21, 0.88),
+    0 0 22px rgba(245, 194, 89, 0.62),
+    0 0 8px rgba(254, 249, 195, 0.5);
+}
+
+.board-tile.tile-win-path .board-tile-art {
+  filter: brightness(1.18) saturate(1.22);
+}
+
+.board-tile.tile-win-pulse {
+  animation: winTileFlash 0.55s ease-out forwards;
+}
+
+.board-tile.tile-win-goal-burst {
+  z-index: 11;
+  box-shadow:
+    0 0 0 2.5px #fef08a,
+    0 0 34px rgba(250, 204, 21, 0.92),
+    0 0 54px rgba(217, 155, 38, 0.62);
+}
+
+/* Unreached Gold Treasure card revealed on Saboteur victory */
+.board-tile.tile-gold-unreached {
+  z-index: 16;
+  box-shadow:
+    0 0 0 2.5px rgba(185, 28, 28, 0.88),
+    0 0 22px rgba(153, 27, 27, 0.52),
+    0 6px 18px rgba(0, 0, 0, 0.82);
+}
+
+.board-tile.tile-gold-unreached .board-tile-art {
+  filter: saturate(0.74) brightness(0.92) contrast(1.04) !important;
+}
+
+.tile-unreached-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(58, 14, 16, 0.94);
+  border: 1px solid rgba(220, 38, 38, 0.78);
+  color: #fecaca;
+  font-size: 0.57rem;
+  font-weight: 800;
+  letter-spacing: 0.25px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+}
+
+.tile-unreached-badge .unreached-icon {
+  color: #f87171;
+  font-size: 0.62rem;
+  line-height: 1;
 }
 
 /* Dead-end directly touching a live tunnel: readable, no torch glow propagation */
@@ -2031,7 +2282,8 @@ input {
   line-height: 1.35;
 }
 .log-item.type-sabotage { border-left-color: var(--crimson); }
-.log-item.type-timeout { border-left-color: var(--crimson); background: rgba(239, 68, 68, 0.12); }
+.log-item.type-timeout,
+.log-item.type-gold_timeout { border-left-color: var(--crimson); background: rgba(239, 68, 68, 0.12); }
 .log-item.type-repair { border-left-color: var(--emerald); }
 .log-item.type-map { border-left-color: var(--cyan); }
 .log-item.type-rockfall { border-left-color: var(--orange); }
@@ -2606,7 +2858,7 @@ input {
   font-weight: 800;
 }
 
-/* Gold Draft Picker */
+/* Gold Draft Picker & Fixed 15s Differentiated Timer */
 .gold-draft-box {
   margin-top: 14px;
   padding: 16px;
@@ -2614,6 +2866,136 @@ input {
   background: linear-gradient(180deg, rgba(217, 155, 38, 0.16), rgba(20, 17, 14, 0.9));
   border: 1px solid rgba(245, 194, 89, 0.52);
   text-align: center;
+}
+
+.gold-draft-timer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.gold-draft-timer.is-my-pick {
+  max-width: 380px;
+  margin: 12px auto 2px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(16, 13, 10, 0.78);
+  border: 1px solid rgba(245, 194, 89, 0.45);
+  box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.gold-draft-timer-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.gold-draft-timer-label {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.gold-draft-timer-seconds {
+  font-size: 1.18rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #fef08a;
+  text-shadow: 0 0 12px rgba(245, 194, 89, 0.42);
+  transition: color 0.25s ease, text-shadow 0.25s ease;
+}
+
+.gold-draft-timer-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(10, 8, 7, 0.92);
+  border: 1px solid rgba(168, 150, 128, 0.28);
+  overflow: hidden;
+  padding: 1px;
+  transition: border-color 0.25s ease;
+}
+
+.gold-draft-timer-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b57b16 0%, #d99b26 52%, #f5c259 100%);
+  box-shadow: 0 0 10px rgba(217, 155, 38, 0.48);
+  transition: width 0.08s linear, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Final 5 seconds for active picker: orange/red shift + gentle pulse */
+.gold-draft-timer.is-my-pick.is-urgent {
+  background: rgba(58, 18, 12, 0.62);
+  border-color: rgba(249, 115, 22, 0.85);
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.28), inset 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+.gold-draft-timer.is-my-pick.is-urgent .gold-draft-timer-label {
+  color: #fed7aa;
+}
+
+.gold-draft-timer.is-my-pick.is-urgent .gold-draft-timer-seconds {
+  color: #fb923c;
+  animation: goldTimerUrgentPulse 0.9s ease-in-out infinite;
+}
+
+.gold-draft-timer.is-my-pick.is-urgent .gold-draft-timer-track {
+  border-color: rgba(239, 68, 68, 0.72);
+}
+
+.gold-draft-timer.is-my-pick.is-urgent .gold-draft-timer-bar {
+  background: linear-gradient(90deg, #c2410c 0%, #ef4444 58%, #fb923c 100%);
+  animation: goldTimerBarUrgentPulse 0.9s ease-in-out infinite;
+}
+
+/* Other player picking: picker name right beside a sleek number-free shrinking progress bar */
+.gold-draft-other-row {
+  margin: 12px auto 8px;
+  max-width: 480px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(16, 13, 10, 0.72);
+  border: 1px solid var(--border-stone);
+}
+
+.gold-draft-picker-ident {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: var(--text-main);
+  flex-shrink: 0;
+}
+
+.gold-draft-picker-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: #12100e;
+  flex-shrink: 0;
+}
+
+.gold-draft-timer.is-other-pick {
+  flex: 1 1 160px;
+  max-width: 220px;
+}
+
+.gold-draft-timer.is-other-pick .gold-draft-timer-track {
+  height: 9px;
 }
 
 .gold-cards-row {

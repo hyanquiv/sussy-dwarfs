@@ -10,8 +10,9 @@ import {
   getSaboteurPayout,
   ROLES,
 } from '../game/cards.js';
-import { canPlacePathCard, coordKey } from '../game/board.js';
-import { GameRoom } from '../game/engine.js';
+import { canPlacePathCard, coordKey, findShortestPath, findShortestPathToGold } from '../game/board.js';
+import { GameRoom, GOLD_DRAFT_PICK_DURATION_SEC } from '../game/engine.js';
+import { RoomManager } from '../game/roomManager.js';
 import { createServer } from '../index.js';
 
 test('Exact official deck counts (44 path, 27 action, 28 gold, roles 3..10)', () => {
@@ -826,5 +827,323 @@ test('2D flat Mine Rock theme: no 2.5D board tilt, reachability lighting, and va
       assert.match(svg, /class="dead-end-rubble"/);
     }
   }
+});
+
+test('BFS shortest path to Gold (server & client), skips dead-ends & chooses shorter route', async () => {
+  const { findShortestPathClient, findShortestPathToGoldClient } = await import(
+    '../../public/js/boardRules.js'
+  );
+
+  // Construct a board with:
+  // - A dead-end at (1, 0) blocking the direct row y=0
+  // - A shorter route via y=-1: (0,0)->(0,-1)->(1,-1)->(2,-1)->(3,-1)->(4,-1)->(5,-1)->(6,-1)->(7,-1)->(8,-1)->(8,0) [11 tiles]
+  // - A longer detour via y=1..2: (0,0)->(0,1)->(0,2)->...->(8,2)->(8,1)->(8,0) [13 tiles]
+  const tile = (x, y, dirs, connected = true, rotation = 0) => ({
+    id: `t_${x}_${y}`,
+    kind: 'path',
+    x,
+    y,
+    rotation,
+    connected,
+    revealed: true,
+    isStart: x === 0 && y === 0,
+    isGoal: false,
+    openings: {
+      N: dirs.includes('N'),
+      E: dirs.includes('E'),
+      S: dirs.includes('S'),
+      W: dirs.includes('W'),
+    },
+  });
+
+  const board = {};
+  board[coordKey(0, 0)] = tile(0, 0, ['N', 'E', 'S', 'W'], true);
+  // Dead-end at (1, 0) must NOT be traversed even though it has E/W openings!
+  board[coordKey(1, 0)] = tile(1, 0, ['E', 'W'], false);
+  for (let x = 2; x <= 7; x++) {
+    board[coordKey(x, 0)] = tile(x, 0, ['E', 'W'], true);
+  }
+
+  // Upper shorter route through y = -1 (uses a 180-rotated curve at (0,-1): N+W rotated 180° = S+E!)
+  board[coordKey(0, -1)] = tile(0, -1, ['N', 'W'], true, 180);
+  for (let x = 1; x <= 7; x++) {
+    board[coordKey(x, -1)] = tile(x, -1, ['E', 'W'], true);
+  }
+  board[coordKey(8, -1)] = tile(8, -1, ['S', 'W'], true);
+
+  // Lower longer detour through y = 2
+  board[coordKey(0, 1)] = tile(0, 1, ['N', 'S'], true);
+  board[coordKey(0, 2)] = tile(0, 2, ['N', 'E'], true);
+  for (let x = 1; x <= 7; x++) {
+    board[coordKey(x, 2)] = tile(x, 2, ['E', 'W'], true);
+  }
+  board[coordKey(8, 2)] = tile(8, 2, ['N', 'W'], true);
+  board[coordKey(8, 1)] = tile(8, 1, ['N', 'S'], true);
+
+  // Gold goal at (8, 0)
+  board[coordKey(8, 0)] = {
+    ...tile(8, 0, ['N', 'E', 'S', 'W'], true),
+    isGoal: true,
+    goalType: 'gold',
+    goalIndex: 1,
+    revealed: true,
+  };
+
+  const serverPath = findShortestPathToGold(board);
+  const clientPath = findShortestPathToGoldClient(board);
+
+  assert.equal(serverPath.length, 11);
+  assert.deepEqual(serverPath[0], { x: 0, y: 0 });
+  assert.deepEqual(serverPath[1], { x: 0, y: -1 });
+  assert.deepEqual(serverPath[serverPath.length - 1], { x: 8, y: 0 });
+  assert.ok(!serverPath.some((p) => p.x === 1 && p.y === 0), 'BFS must never pass through a dead-end');
+  assert.deepEqual(clientPath, serverPath);
+
+  // Direct findShortestPath agrees identically
+  assert.deepEqual(findShortestPath(board, 8, 0), serverPath);
+  assert.deepEqual(findShortestPathClient(board, 8, 0), clientPath);
+});
+
+test('Round-end closing payloads: winningPath on treasure win & automatic unreached gold reveal on defeat', async () => {
+  const room = new GameRoom('CLOSE', { goldDraftIntroDelayMs: 0 });
+  const host = room.addPlayer('Ana', 's0');
+  room.addPlayer('Luis', 's1');
+  room.addPlayer('Sofi', 's2');
+  room.startGame(host.id);
+  const [p0, p1, p2] = room.players;
+
+  // Round 1: Miners win -> winningPath must be in event and roundSummary
+  p0.role = ROLES.MINER;
+  p1.role = ROLES.MINER;
+  p2.role = ROLES.SABOTEUR;
+
+  room.board[coordKey(8, 0)].goalType = 'gold';
+  room.board[coordKey(8, 0)].openings = { N: true, E: true, S: true, W: true };
+  room.board[coordKey(8, 0)].revealed = false;
+  for (let x = 1; x <= 6; x++) {
+    room.board[coordKey(x, 0)] = {
+      id: `c_bridge_${x}`,
+      kind: 'path',
+      openings: { N: false, E: true, S: false, W: true },
+      connected: true,
+      rotation: 0,
+      revealed: true,
+      x,
+      y: 0,
+    };
+  }
+  room.currentPlayerIndex = 0;
+  p0.hand[0] = { id: 'c_win', kind: 'path', openings: { N: false, E: true, S: false, W: true }, connected: true };
+  const winEvents = room.playPathCard(p0.id, { cardId: 'c_win', x: 7, y: 0, rotation: 0 });
+
+  const draftStartEvent = winEvents.find((e) => e.type === 'gold_draft_started');
+  assert.ok(draftStartEvent);
+  assert.equal(draftStartEvent.winningPath.length, 9);
+  assert.deepEqual(draftStartEvent.winningPath[0], { x: 0, y: 0 });
+  assert.deepEqual(draftStartEvent.winningPath[8], { x: 8, y: 0 });
+  assert.deepEqual(room.roundSummary.winningPath, draftStartEvent.winningPath);
+  assert.equal(room.roundSummary.unreachedGoldGoal, null);
+
+  // Finish draft and start Round 2
+  while (room.phase === 'gold_draft') {
+    room.pickGoldCard(room.goldDraft.currentPickerId, { goldCardId: room.goldDraft.availableCards[0].id });
+  }
+  room.advanceAfterRound(host.id);
+  assert.equal(room.round, 2);
+
+  // Round 2: Miners fail (cards exhausted) -> unreached gold card must automatically flip open with unreached=true!
+  p0.role = ROLES.MINER;
+  p1.role = ROLES.MINER;
+  p2.role = ROLES.SABOTEUR;
+
+  const goldTileBefore = Object.values(room.board).find((t) => t.isGoal && t.goalType === 'gold');
+  const stoneTilesBefore = Object.values(room.board).filter((t) => t.isGoal && t.goalType === 'stone');
+  assert.ok(goldTileBefore);
+  assert.equal(goldTileBefore.revealed, false);
+
+  room.deck = [];
+  room.players.forEach((p) => (p.hand = []));
+  room.currentPlayerIndex = 0;
+  p0.hand = [{ id: 'last_fail', kind: 'action', actionType: 'map' }];
+  const failEvents = room.discardCard(p0.id, { cardId: 'last_fail' });
+
+  assert.equal(room.phase, 'round_end');
+  assert.equal(room.roundSummary.winnerTeam, 'saboteurs');
+  assert.deepEqual(room.roundSummary.winningPath, []);
+  assert.deepEqual(room.roundSummary.unreachedGoldGoal, {
+    x: goldTileBefore.x,
+    y: goldTileBefore.y,
+    goalIndex: goldTileBefore.goalIndex,
+  });
+
+  const roundEndEv = failEvents.find((e) => e.type === 'round_ended');
+  assert.deepEqual(roundEndEv.unreachedGoldGoal, room.roundSummary.unreachedGoldGoal);
+
+  // Sanitized state for any player shows the unreached gold card revealed with unreached=true,
+  // while unrevealed stone cards remain hidden!
+  const stateAfterFail = room.getStateForPlayer(p1.id);
+  const revealedGoldInState = stateAfterFail.board[coordKey(goldTileBefore.x, goldTileBefore.y)];
+  assert.equal(revealedGoldInState.revealed, true);
+  assert.equal(revealedGoldInState.goalType, 'gold');
+  assert.equal(revealedGoldInState.unreached, true);
+
+  for (const st of stoneTilesBefore) {
+    assert.equal(stateAfterFail.board[coordKey(st.x, st.y)].revealed, false);
+  }
+
+  // SVG artwork for unreached gold & golden minecart runner are valid and cleanly styled
+  const { renderPathCardSvg, renderGoldenMinecartSvg } = await import('../../public/js/svg.js');
+  const unreachedSvg = renderPathCardSvg(revealedGoldInState);
+  assert.ok(unreachedSvg.startsWith('<svg') && unreachedSvg.endsWith('</svg>'));
+  assert.match(unreachedSvg, /#b91c1c/);
+  assert.doesNotMatch(unreachedSvg, /¡TESORO!/);
+  const cartSvg = renderGoldenMinecartSvg();
+  assert.ok(cartSvg.startsWith('<svg') && cartSvg.endsWith('</svg>'));
+
+  room.clearAllTimers();
+});
+
+test('Fixed 15s server-authoritative Gold Draft timer: works even with unlimited turns, auto-assigns random card, logs & advances', async () => {
+  let goldTimeoutCalls = 0;
+  let lastGoldEvents = null;
+
+  const rm = new RoomManager({
+    onGoldDraftTimeout: (_room, events) => {
+      goldTimeoutCalls++;
+      lastGoldEvents = events;
+    },
+  });
+
+  const { room, player: host } = rm.createRoom('Ana', 's0');
+  rm.joinRoom(room.code, 'Luis', 's1');
+  rm.joinRoom(room.code, 'Sofi', 's2');
+
+  // Set normal turn timer to "Sin límite" (0) — gold draft timer MUST STILL be mandatory 15s!
+  room.updateOptions(host.id, { turnDurationSec: 0 });
+  room.startGame(host.id);
+  const [p0, p1, p2] = room.players;
+
+  assert.equal(room.options.turnDurationSec, 0);
+  assert.equal(room.turnEndsAt, null);
+  assert.equal(room._turnTimer, null);
+
+  // Deterministic roles: 2 miners (p0, p2) + 1 saboteur (p1)
+  p0.role = ROLES.MINER;
+  p1.role = ROLES.SABOTEUR;
+  p2.role = ROLES.MINER;
+
+  // Connect treasure by p0 -> 3 gold cards to distribute between p0 and p2 (counter-clockwise: p0 -> p2 -> p0)
+  room.board[coordKey(8, 0)].goalType = 'gold';
+  room.board[coordKey(8, 0)].openings = { N: true, E: true, S: true, W: true };
+  room.board[coordKey(8, 0)].revealed = false;
+  for (let x = 1; x <= 6; x++) {
+    room.board[coordKey(x, 0)] = {
+      id: `gd_bridge_${x}`,
+      kind: 'path',
+      openings: { N: false, E: true, S: false, W: true },
+      connected: true,
+      rotation: 0,
+      revealed: true,
+      x,
+      y: 0,
+    };
+  }
+  room.currentPlayerIndex = 0;
+  p0.hand[0] = { id: 'gd_win', kind: 'path', openings: { N: false, E: true, S: false, W: true }, connected: true };
+  room.playPathCard(p0.id, { cardId: 'gd_win', x: 7, y: 0, rotation: 0 });
+
+  assert.equal(room.phase, 'gold_draft');
+  // Normal turn timer MUST remain completely untouched/null
+  assert.equal(room.turnEndsAt, null);
+  assert.equal(room._turnTimer, null);
+
+  // Fixed 15-second gold draft timer MUST be active even though turnDurationSec === 0!
+  assert.equal(GOLD_DRAFT_PICK_DURATION_SEC, 15);
+  assert.equal(room.goldDraft.pickDurationSec, 15);
+  assert.ok(typeof room.goldDraft.pickStartsAt === 'number');
+  assert.ok(typeof room.goldDraft.pickEndsAt === 'number');
+  assert.equal(room.goldDraft.pickEndsAt - room.goldDraft.pickStartsAt, 15000);
+  assert.ok(room._goldDraftTimer !== null);
+
+  // State sanitization check: picker sees cards + timer, non-picker sees timer but NO card values
+  const pickerState = room.getStateForPlayer(p0.id);
+  const otherState = room.getStateForPlayer(p2.id);
+  assert.equal(pickerState.goldDraft.pickDurationSec, 15);
+  assert.equal(otherState.goldDraft.pickDurationSec, 15);
+  assert.equal(pickerState.goldDraft.availableCards.length, 3);
+  assert.equal(otherState.goldDraft.availableCards, null);
+
+  // Test real server timeout on pick #1 (p0 times out)
+  const initialCardIds = new Set(room.goldDraft.availableCards.map((c) => c.id));
+  room._startGoldDraftTimer(45);
+  await new Promise((resolve) => setTimeout(resolve, 110));
+
+  assert.equal(goldTimeoutCalls, 1);
+  assert.equal(lastGoldEvents[0].type, 'gold_pick_timeout');
+  assert.equal(lastGoldEvents[0].actorId, p0.id);
+  assert.equal(lastGoldEvents[0].remainingCount, 2);
+  assert.equal(lastGoldEvents[0].value, undefined, 'Gold card value must never leak in public timeout event');
+
+  // p0 received 1 valid card from the drawn pool, and draft advanced counter-clockwise to p2 with fresh 15s timer
+  assert.equal(p0.goldCards.length, 1);
+  assert.ok(initialCardIds.has(p0.goldCards[0].id));
+  assert.equal(room.goldDraft.currentPickerId, p2.id);
+  assert.equal(room.goldDraft.availableCards.length, 2);
+  assert.equal(room.goldDraft.pickDurationSec, 15);
+  assert.equal(room.goldDraft.pickEndsAt - room.goldDraft.pickStartsAt, 15000);
+
+  // Verify exact Log entry
+  const goldTimeoutLog = room.actionLog.find((l) => l.type === 'gold_timeout');
+  assert.ok(goldTimeoutLog);
+  assert.equal(goldTimeoutLog.icon, 'timeout');
+  assert.equal(goldTimeoutLog.text, `Tiempo agotado: ${p0.name} recibió una carta de oro al azar.`);
+
+  // Complete remaining 2 picks via timeout -> finishes gold_draft cleanly and clears timer!
+  room._startGoldDraftTimer(40);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(goldTimeoutCalls, 2);
+  assert.equal(p2.goldCards.length, 1);
+  assert.equal(room.goldDraft.currentPickerId, p0.id);
+  assert.equal(room.goldDraft.availableCards.length, 1);
+
+  room._startGoldDraftTimer(40);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(goldTimeoutCalls, 3);
+  assert.equal(room.phase, 'round_end');
+  assert.equal(room.goldDraft, null);
+  assert.equal(room._goldDraftTimer, null);
+  assert.equal(p0.goldCards.length, 2);
+  assert.equal(p2.goldCards.length, 1);
+  assert.equal(p1.goldCards.length, 0);
+  assert.ok(lastGoldEvents.some((e) => e.type === 'round_ended' && e.fromGoldDraft === true));
+
+  room.clearAllTimers();
+});
+
+test('Strict Gold Draft UI differentiation & 2D mine rock theme integrity', async () => {
+  const fs = await import('node:fs');
+  const modalsSrc = fs.readFileSync(new URL('../../public/js/modals.js', import.meta.url), 'utf8');
+  const stylesCss = fs.readFileSync(new URL('../../public/css/styles.css', import.meta.url), 'utf8');
+  const animCss = fs.readFileSync(new URL('../../public/css/animations.css', import.meta.url), 'utf8');
+
+  // Strict 2D theme preserved across all stylesheets (zero rotateX)
+  assert.doesNotMatch(stylesCss, /rotateX\s*\(/i);
+  assert.doesNotMatch(animCss, /rotateX\s*\(/i);
+
+  // Active picker markup shows explicit "Tiempo restante:" + seconds element + progress bar
+  const selfBlockMatch = modalsSrc.match(/if \(isMyPick\) \{([\s\S]*?)\} else \{/);
+  assert.ok(selfBlockMatch, 'Expected isMyPick branch in modals.js');
+  assert.match(selfBlockMatch[1], /Tiempo restante:/);
+  assert.match(selfBlockMatch[1], /id="gold-draft-timer-seconds"/);
+  assert.match(selfBlockMatch[1], /id="gold-draft-timer-bar"/);
+
+  // Non-picker markup shows ONLY the progress bar next to picker name — NO seconds text or numbers!
+  const otherBlockMatch = modalsSrc.match(/\} else \{([\s\S]*?)const unusedRoleInfo/);
+  assert.ok(otherBlockMatch, 'Expected non-picker branch in modals.js');
+  assert.match(otherBlockMatch[1], /id="gold-draft-timer-bar"/);
+  assert.match(otherBlockMatch[1], /data-picker-mode="other"/);
+  assert.doesNotMatch(otherBlockMatch[1], /gold-draft-timer-seconds/);
+  assert.doesNotMatch(otherBlockMatch[1], /Tiempo restante/i);
+  assert.doesNotMatch(otherBlockMatch[1], /initialSec/);
 });
 

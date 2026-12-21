@@ -4,10 +4,11 @@ import { GameRoom } from './engine.js';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export class RoomManager {
-  constructor({ onTurnTimeout = null } = {}) {
+  constructor({ onTurnTimeout = null, onGoldDraftTimeout = null } = {}) {
     this.rooms = new Map();
     this.socketToRoom = new Map(); // socketId -> { roomCode, playerId }
     this.onTurnTimeout = onTurnTimeout;
+    this.onGoldDraftTimeout = onGoldDraftTimeout;
   }
 
   generateRoomCode() {
@@ -23,7 +24,10 @@ export class RoomManager {
 
   createRoom(playerName, socketId) {
     const code = this.generateRoomCode();
-    const room = new GameRoom(code, { onTurnTimeout: this.onTurnTimeout });
+    const room = new GameRoom(code, {
+      onTurnTimeout: this.onTurnTimeout,
+      onGoldDraftTimeout: this.onGoldDraftTimeout,
+    });
     const player = room.addPlayer(playerName, socketId);
     this.rooms.set(code, room);
     this.socketToRoom.set(socketId, { roomCode: code, playerId: player.id });
@@ -87,7 +91,7 @@ export class RoomManager {
     if (room.phase === 'lobby') {
       room.removePlayer(player.id);
       if (room.players.length === 0) {
-        room.clearTurnTimer();
+        room.clearAllTimers();
         this.rooms.delete(room.code);
       }
     } else {
@@ -130,7 +134,7 @@ export class RoomManager {
         if (!room.emptySince) {
           room.emptySince = now;
         } else if (now - room.emptySince > maxIdleMs) {
-          room.clearTurnTimer();
+          room.clearAllTimers();
           this.rooms.delete(code);
         }
       } else {

@@ -533,6 +533,37 @@ class SoundEngine {
     });
   }
 
+  /**
+   * Soft ascending metallic rail-chime played sequentially as the golden minecart
+   * travels tile by tile along the winning path toward the treasure.
+   */
+  railStep(stepIndex = 0, totalSteps = 9) {
+    const scale = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 739.99, 783.99, 880.0, 987.77, 1046.5];
+    const ratio = totalSteps > 1 ? Math.min(1, Math.max(0, stepIndex / (totalSteps - 1))) : 0;
+    const idx = Math.min(scale.length - 1, Math.round(ratio * (scale.length - 1)));
+    const freq = scale[idx];
+    this._tone(freq, { type: 'sine', duration: 0.12, gain: 0.055, endFreq: freq * 1.04 });
+    this._tone(freq * 2, { type: 'triangle', start: 0.01, duration: 0.08, gain: 0.025 });
+  }
+
+  /**
+   * Atmospheric subterranean rumble & extinguishing torch sound when Miners fail.
+   */
+  mineBlackout() {
+    this._noise({ duration: 0.72, gain: 0.16, filterFreq: 310 });
+    this._tone(135, { type: 'triangle', start: 0, duration: 0.52, gain: 0.12, endFreq: 52 });
+    this._tone(210, { type: 'sine', start: 0.18, duration: 0.38, gain: 0.07, endFreq: 88 });
+    this._noise({ start: 0.48, duration: 0.45, gain: 0.09, filterFreq: 520 });
+  }
+
+  /**
+   * Somber low chime when the unreached gold treasure card flips open on Saboteur victory.
+   */
+  unreachedGoldReveal() {
+    this._tone(349.23, { type: 'triangle', start: 0, duration: 0.28, gain: 0.09, endFreq: 329.63 });
+    this._tone(277.18, { type: 'sine', start: 0.14, duration: 0.44, gain: 0.09, endFreq: 246.94 });
+  }
+
   yourTurn() {
     this._tone(587.33, { type: 'sine', start: 0, duration: 0.16, gain: 0.08 });
     this._tone(880, { type: 'sine', start: 0.1, duration: 0.26, gain: 0.09 });

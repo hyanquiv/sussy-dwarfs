@@ -131,3 +131,63 @@ export function spawnGoldExplosion(originX = window.innerWidth / 2, originY = wi
     setTimeout(() => p.remove(), 1950);
   }
 }
+
+export function spawnGoldPathSparkle(x, y) {
+  spawnParticlesAt(x, y, 'fx-gold-spark', 6, 34, 520);
+}
+
+/**
+ * Celebratory treasure arrival burst: bright flash ring + golden sparks + confetti explosion.
+ */
+export function spawnTreasureArrivalBurst(originX, originY) {
+  const layer = fxLayer();
+  if (!layer) return;
+
+  const flash = document.createElement('div');
+  flash.className = 'fx-treasure-flash';
+  flash.style.left = `${originX}px`;
+  flash.style.top = `${originY}px`;
+  layer.appendChild(flash);
+  setTimeout(() => flash.remove(), 950);
+
+  spawnParticlesAt(originX, originY, 'fx-gold-spark', 22, 105, 820);
+  spawnGoldExplosion(originX, originY);
+}
+
+/**
+ * Subtle falling cavern dust & fine debris drifting downward over the darkened mine board.
+ */
+export function spawnDefeatDustFall(viewportEl, count = 26) {
+  const layer = fxLayer();
+  if (!layer) return;
+
+  const rect = viewportEl
+    ? viewportEl.getBoundingClientRect()
+    : { left: 0, top: 60, width: window.innerWidth, height: window.innerHeight - 160 };
+
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    const isDebris = i % 4 === 0;
+    p.className = `fx-particle ${isDebris ? 'fx-defeat-debris' : 'fx-defeat-dust'}`;
+    const startX = rect.left + Math.random() * rect.width;
+    const startY = rect.top + Math.random() * (rect.height * 0.42);
+    const driftX = (Math.random() - 0.5) * 44;
+    const fallY = 95 + Math.random() * Math.min(240, rect.height * 0.55);
+    const delay = Math.random() * 0.55;
+    const duration = 1.15 + Math.random() * 0.75;
+
+    p.style.left = `${startX.toFixed(1)}px`;
+    p.style.top = `${startY.toFixed(1)}px`;
+    p.style.setProperty('--dx', `${driftX.toFixed(1)}px`);
+    p.style.setProperty('--dy', `${fallY.toFixed(1)}px`);
+    p.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 320)}deg`);
+    p.style.animationDelay = `${delay.toFixed(2)}s`;
+    p.style.animationDuration = `${duration.toFixed(2)}s`;
+    layer.appendChild(p);
+    setTimeout(() => p.remove(), Math.round((delay + duration) * 1000) + 120);
+  }
+}
+
+export function spawnUnreachedCrimsonDust(x, y) {
+  spawnParticlesAt(x, y, 'fx-crimson-dust', 14, 58, 760);
+}

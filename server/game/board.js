@@ -224,3 +224,77 @@ export function getRemovableTileCoords(board) {
   }
   return coords;
 }
+
+/**
+ * Computes the shortest uninterrupted tunnel path (BFS) from Start (0, 0)
+ * to a target face-up tile (targetX, targetY).
+ * Only tiles with connected === true propagate traversal through their center.
+ * Returns an ordered array of { x, y } coordinates from Start to Target, or [] if unreachable.
+ */
+export function findShortestPath(board, targetX, targetY) {
+  if (!board) return [];
+  const startKey = coordKey(0, 0);
+  const targetKey = coordKey(targetX, targetY);
+  const startTile = board[startKey];
+  const targetTile = board[targetKey];
+  if (!startTile || !targetTile || !isTileFaceUp(targetTile)) return [];
+  if (startKey === targetKey) return [{ x: 0, y: 0 }];
+
+  const visited = new Set([startKey]);
+  const parent = new Map();
+  const queue = [{ x: 0, y: 0, key: startKey }];
+
+  while (queue.length > 0) {
+    const { x, y, key } = queue.shift();
+    const tile = board[key];
+    if (!tile || !tile.connected) continue;
+    const openings = getRotatedOpenings(tile.openings, tile.rotation || 0);
+
+    for (const { dir, opp, dx, dy } of DIRS) {
+      if (!openings[dir]) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      const nKey = coordKey(nx, ny);
+      if (visited.has(nKey)) continue;
+
+      const neighbor = board[nKey];
+      if (!isTileFaceUp(neighbor)) continue;
+
+      const nOpenings = getRotatedOpenings(neighbor.openings, neighbor.rotation || 0);
+      if (!nOpenings[opp]) continue;
+
+      visited.add(nKey);
+      parent.set(nKey, key);
+
+      if (nKey === targetKey) {
+        const path = [];
+        let cur = targetKey;
+        while (cur) {
+          path.push(parseCoordKey(cur));
+          cur = parent.get(cur) || null;
+        }
+        path.reverse();
+        return path;
+      }
+
+      if (neighbor.connected) {
+        queue.push({ x: nx, y: ny, key: nKey });
+      }
+    }
+  }
+
+  return [];
+}
+
+/**
+ * Convenience BFS helper: locates the revealed Gold treasure tile on the board
+ * and returns the shortest path from Start (0, 0) to it.
+ */
+export function findShortestPathToGold(board) {
+  if (!board) return [];
+  const goldTile = Object.values(board).find(
+    (tile) => tile && tile.isGoal && tile.revealed && tile.goalType === 'gold' && !tile.unreached
+  );
+  if (!goldTile) return [];
+  return findShortestPath(board, goldTile.x, goldTile.y);
+}

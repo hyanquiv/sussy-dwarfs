@@ -459,24 +459,40 @@ export function renderPathCardSvg(card) {
     `;
   }
 
-  // Revealed Gold Treasure Goal Card!
+  // Revealed Gold Treasure Goal Card (normal victory vs. unreached defeat reveal)
   if (isGoldGoal) {
-    svg += `
-      <circle cx="50" cy="70" r="38" fill="url(#goldGlow_${uid})"/>
-      <!-- Mound of gleaming gold nuggets -->
-      <g transform="translate(0, 4)">
-        <polygon points="24,84 36,62 52,58 68,64 78,84 65,94 35,94" fill="#d99b26" stroke="#6b3e09" stroke-width="1.6"/>
-        <polygon points="34,76 44,54 58,52 67,72 54,84 38,83" fill="#f5c259" stroke="#854d0e" stroke-width="1.4"/>
-        <polygon points="43,66 51,48 61,56 57,72 45,73" fill="#fef3c7"/>
-        <polygon points="29,82 37,70 46,75 43,87 32,88" fill="#f7d277" stroke="#854d0e" stroke-width="1"/>
-        <polygon points="56,82 65,70 75,77 70,88 58,88" fill="#d99b26" stroke="#6b3e09" stroke-width="1"/>
-      </g>
-      <!-- Sparkles -->
-      <path d="M28 48 L30 42 L32 48 L38 50 L32 52 L30 58 L28 52 L22 50 Z" fill="#fef9c3"/>
-      <path d="M72 44 L73.5 39 L75 44 L80 45.5 L75 47 L73.5 52 L72 47 L67 45.5 Z" fill="#fef08a"/>
-      <rect x="20" y="108" width="60" height="17" rx="8" fill="#3a1c05" fill-opacity="0.94" stroke="#f5c259" stroke-width="1.5"/>
-      <text x="50" y="120" text-anchor="middle" fill="#fef3c7" font-size="9.5" font-weight="900" font-family="system-ui, sans-serif">¡TESORO!</text>
-    `;
+    if (card.unreached) {
+      svg += `
+        <circle cx="50" cy="66" r="34" fill="#7f1d1d" fill-opacity="0.34"/>
+        <!-- Muted mound of unreached gold nuggets -->
+        <g transform="translate(0, 2)" opacity="0.82">
+          <polygon points="24,84 36,62 52,58 68,64 78,84 65,94 35,94" fill="#a16207" stroke="#451a03" stroke-width="1.6"/>
+          <polygon points="34,76 44,54 58,52 67,72 54,84 38,83" fill="#ca8a04" stroke="#713f12" stroke-width="1.4"/>
+          <polygon points="43,66 51,48 61,56 57,72 45,73" fill="#fde68a" opacity="0.72"/>
+          <polygon points="29,82 37,70 46,75 43,87 32,88" fill="#d97706" stroke="#713f12" stroke-width="1"/>
+          <polygon points="56,82 65,70 75,77 70,88 58,88" fill="#a16207" stroke="#451a03" stroke-width="1"/>
+        </g>
+        <!-- Subtle muted red inner frame -->
+        <rect x="4.5" y="4.5" width="91" height="131" rx="5" fill="none" stroke="#991b1b" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.85"/>
+      `;
+    } else {
+      svg += `
+        <circle cx="50" cy="70" r="38" fill="url(#goldGlow_${uid})"/>
+        <!-- Mound of gleaming gold nuggets -->
+        <g transform="translate(0, 4)">
+          <polygon points="24,84 36,62 52,58 68,64 78,84 65,94 35,94" fill="#d99b26" stroke="#6b3e09" stroke-width="1.6"/>
+          <polygon points="34,76 44,54 58,52 67,72 54,84 38,83" fill="#f5c259" stroke="#854d0e" stroke-width="1.4"/>
+          <polygon points="43,66 51,48 61,56 57,72 45,73" fill="#fef3c7"/>
+          <polygon points="29,82 37,70 46,75 43,87 32,88" fill="#f7d277" stroke="#854d0e" stroke-width="1"/>
+          <polygon points="56,82 65,70 75,77 70,88 58,88" fill="#d99b26" stroke="#6b3e09" stroke-width="1"/>
+        </g>
+        <!-- Sparkles -->
+        <path d="M28 48 L30 42 L32 48 L38 50 L32 52 L30 58 L28 52 L22 50 Z" fill="#fef9c3"/>
+        <path d="M72 44 L73.5 39 L75 44 L80 45.5 L75 47 L73.5 52 L72 47 L67 45.5 Z" fill="#fef08a"/>
+        <rect x="20" y="108" width="60" height="17" rx="8" fill="#3a1c05" fill-opacity="0.94" stroke="#f5c259" stroke-width="1.5"/>
+        <text x="50" y="120" text-anchor="middle" fill="#fef3c7" font-size="9.5" font-weight="900" font-family="system-ui, sans-serif">¡TESORO!</text>
+      `;
+    }
   }
 
   // Revealed Stone / Coal Goal Card!
@@ -494,9 +510,16 @@ export function renderPathCardSvg(card) {
   }
 
   // Subtle metallic/stone card border
-  svg += `<rect x="1" y="1" width="98" height="138" rx="6.5" fill="none" stroke="${
-    isGoldGoal ? '#f5c259' : isStart ? '#d99b26' : '#574e44'
-  }" stroke-width="${isGoldGoal || isStart ? 2.2 : 1.5}"/></svg>`;
+  const borderStroke = isGoldGoal
+    ? card.unreached
+      ? '#b91c1c'
+      : '#f5c259'
+    : isStart
+    ? '#d99b26'
+    : '#574e44';
+  svg += `<rect x="1" y="1" width="98" height="138" rx="6.5" fill="none" stroke="${borderStroke}" stroke-width="${
+    isGoldGoal || isStart ? 2.2 : 1.5
+  }"/></svg>`;
 
   return svg;
 }
@@ -819,4 +842,41 @@ export function renderCardSvg(card) {
   if (!card) return '';
   if (card.kind === 'path') return renderPathCardSvg(card);
   return renderActionCardSvg(card);
+}
+
+/**
+ * Illuminated SVG Minecart runner for the Miners victory rail traversal animation.
+ */
+export function renderGoldenMinecartSvg() {
+  const uid = _svgUid++;
+  return `<svg viewBox="0 0 48 48" width="44" height="44" class="gold-runner-svg" aria-hidden="true">
+    <defs>
+      <radialGradient id="cartAura_${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.95"/>
+        <stop offset="45%" stop-color="#f5c259" stop-opacity="0.52"/>
+        <stop offset="100%" stop-color="#d97706" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="cartBody_${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#6b5c4d"/>
+        <stop offset="100%" stop-color="#2b231d"/>
+      </linearGradient>
+    </defs>
+    <!-- Intense golden lantern aura -->
+    <circle cx="24" cy="24" r="23" fill="url(#cartAura_${uid})"/>
+    <!-- Gleaming gold ore mound inside cart -->
+    <polygon points="14,22 19,14 26,13 33,16 36,22" fill="#f59e0b" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round"/>
+    <polygon points="18,21 23,14 29,16 31,21" fill="#fef08a"/>
+    <circle cx="23" cy="16.5" r="1.4" fill="#ffffff"/>
+    <!-- Iron minecart body -->
+    <path d="M10.5 21.5 L37.5 21.5 L33.5 31.5 L14.5 31.5 Z" fill="url(#cartBody_${uid})" stroke="#f5c259" stroke-width="1.6" stroke-linejoin="round"/>
+    <line x1="12.5" y1="26.2" x2="35.5" y2="26.2" stroke="#d99b26" stroke-width="1" opacity="0.75"/>
+    <!-- Glowing front headlamp -->
+    <circle cx="36.5" cy="24.5" r="3.2" fill="#fef9c3" stroke="#f59e0b" stroke-width="1.1"/>
+    <circle cx="36.5" cy="24.5" r="1.4" fill="#ffffff"/>
+    <!-- Metallic wheels -->
+    <circle cx="17.5" cy="34.2" r="3.2" fill="#181411" stroke="#f5c259" stroke-width="1.4"/>
+    <circle cx="30.5" cy="34.2" r="3.2" fill="#181411" stroke="#f5c259" stroke-width="1.4"/>
+    <circle cx="17.5" cy="34.2" r="1.1" fill="#fef3c7"/>
+    <circle cx="30.5" cy="34.2" r="1.1" fill="#fef3c7"/>
+  </svg>`;
 }

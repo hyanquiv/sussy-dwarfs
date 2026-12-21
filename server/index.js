@@ -63,6 +63,10 @@ export function createServer() {
       broadcastRoomEvents(room, events);
       broadcastRoomState(room);
     },
+    onGoldDraftTimeout: (room, events) => {
+      broadcastRoomEvents(room, events);
+      broadcastRoomState(room);
+    },
   });
 
   // Periodic cleanup of abandoned rooms every 10 minutes

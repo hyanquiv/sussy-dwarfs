@@ -78,6 +78,75 @@ export function computeReachableConnected(board) {
   return computeBoardReachabilityClient(board).reachableConnected;
 }
 
+/**
+ * Client-side BFS shortest path from Start (0, 0) to a face-up target tile (targetX, targetY).
+ * Mirrors server-side findShortestPath so the victory rail animation always works accurately.
+ */
+export function findShortestPathClient(board, targetX, targetY) {
+  if (!board) return [];
+  const startKey = coordKey(0, 0);
+  const targetKey = coordKey(targetX, targetY);
+  const startTile = board[startKey];
+  const targetTile = board[targetKey];
+  if (!startTile || !targetTile || !isFaceUp(targetTile)) return [];
+  if (startKey === targetKey) return [{ x: 0, y: 0 }];
+
+  const visited = new Set([startKey]);
+  const parent = new Map();
+  const queue = [{ x: 0, y: 0, key: startKey }];
+
+  while (queue.length > 0) {
+    const { x, y, key } = queue.shift();
+    const tile = board[key];
+    if (!tile || !tile.connected) continue;
+    const openings = getRotatedOpenings(tile.openings, tile.rotation || 0);
+
+    for (const { dir, opp, dx, dy } of DIRS) {
+      if (!openings[dir]) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      const nKey = coordKey(nx, ny);
+      if (visited.has(nKey)) continue;
+
+      const neighbor = board[nKey];
+      if (!isFaceUp(neighbor)) continue;
+
+      const nOpenings = getRotatedOpenings(neighbor.openings, neighbor.rotation || 0);
+      if (!nOpenings[opp]) continue;
+
+      visited.add(nKey);
+      parent.set(nKey, key);
+
+      if (nKey === targetKey) {
+        const path = [];
+        let cur = targetKey;
+        while (cur) {
+          const [px, py] = cur.split(',').map(Number);
+          path.push({ x: px, y: py });
+          cur = parent.get(cur) || null;
+        }
+        path.reverse();
+        return path;
+      }
+
+      if (neighbor.connected) {
+        queue.push({ x: nx, y: ny, key: nKey });
+      }
+    }
+  }
+
+  return [];
+}
+
+export function findShortestPathToGoldClient(board) {
+  if (!board) return [];
+  const goldTile = Object.values(board).find(
+    (tile) => tile && tile.isGoal && tile.revealed && tile.goalType === 'gold' && !tile.unreached
+  );
+  if (!goldTile) return [];
+  return findShortestPathClient(board, goldTile.x, goldTile.y);
+}
+
 export function canPlacePathCardClient(board, card, x, y, rotation = 0, preReachable = null) {
   if (!card || card.kind !== 'path') return false;
   if (rotation !== 0 && rotation !== 180) return false;

@@ -278,11 +278,31 @@ export function renderRoundOrGameOverModal(state, callbacks) {
     const picker = state.players.find((p) => p.id === draft.currentPickerId);
     const isMyPick = draft.currentPickerId === myId && Array.isArray(draft.availableCards);
 
+    const pickDurationMs = (Number(draft.pickDurationSec) || 15) * 1000;
+    const serverNow = typeof state.serverNow === 'number' ? state.serverNow : Date.now();
+    const rawRemMs =
+      typeof draft.pickEndsAt === 'number'
+        ? Math.max(0, draft.pickEndsAt - serverNow)
+        : pickDurationMs;
+    const clampedRemMs = Math.min(pickDurationMs, rawRemMs);
+    const initialPct = Math.max(0, Math.min(100, (clampedRemMs / pickDurationMs) * 100));
+    const initialSec = Math.ceil(clampedRemMs / 1000);
+    const initialUrgent = initialSec <= 5;
+
     if (isMyPick) {
       draftSectionHtml = `
-        <div class="gold-draft-box">
+        <div class="gold-draft-box is-my-pick-box">
           <strong style="font-size:1.02rem;color:#fef08a;">🪙 ¡Tu turno de elegir oro! (Privado)</strong>
           <p class="muted-small">Haz clic en 1 carta de pepitas para quedártela en secreto. El resto pasará en sentido antihorario al siguiente minero.</p>
+          <div id="gold-draft-timer" class="gold-draft-timer is-my-pick ${initialUrgent ? 'is-urgent' : ''}" data-picker-mode="self">
+            <div class="gold-draft-timer-row">
+              <span class="gold-draft-timer-label">⏱️ Tiempo restante:</span>
+              <strong id="gold-draft-timer-seconds" class="gold-draft-timer-seconds">${initialSec}s</strong>
+            </div>
+            <div class="gold-draft-timer-track" aria-hidden="true">
+              <div id="gold-draft-timer-bar" class="gold-draft-timer-bar" style="width: ${initialPct.toFixed(2)}%"></div>
+            </div>
+          </div>
           <div class="gold-cards-row">
             ${draft.availableCards
               .map(
@@ -296,11 +316,23 @@ export function renderRoundOrGameOverModal(state, callbacks) {
         </div>
       `;
     } else {
+      const pickerName = picker?.name || 'Minero';
+      const pickerColor = picker?.avatarColor || '#f59e0b';
       draftSectionHtml = `
-        <div class="gold-draft-box">
+        <div class="gold-draft-box is-other-pick-box">
           <strong style="color:#fde68a;">🪙 Reparto secreto de oro en curso (sentido antihorario)</strong>
+          <div class="gold-draft-other-row">
+            <div class="gold-draft-picker-ident">
+              <span class="gold-draft-picker-avatar" style="background:${pickerColor}">${escapeHtml(pickerName.slice(0, 1).toUpperCase())}</span>
+              <span class="gold-draft-picker-name"><strong>${escapeHtml(pickerName)}</strong> está eligiendo</span>
+            </div>
+            <div id="gold-draft-timer" class="gold-draft-timer is-other-pick" data-picker-mode="other">
+              <div class="gold-draft-timer-track" aria-hidden="true">
+                <div id="gold-draft-timer-bar" class="gold-draft-timer-bar" style="width: ${initialPct.toFixed(2)}%"></div>
+              </div>
+            </div>
+          </div>
           <p class="muted-small">
-            <strong>${escapeHtml(picker?.name || 'Minero')}</strong> está eligiendo 1 carta de oro en privado.
             Quedan <strong>${draft.availableCount}</strong> de ${draft.totalToDistribute} cartas por repartir.
           </p>
         </div>
@@ -377,6 +409,7 @@ export function renderRoundOrGameOverModal(state, callbacks) {
 export function restoreRoundOverlay(state, callbacks) {
   roundOverlayMinimized = false;
   renderRoundOrGameOverModal(state, callbacks);
+  if (callbacks?.onOverlayRestored) callbacks.onOverlayRestored();
 }
 
 function renderFinalPodium(modal, state, callbacks) {
