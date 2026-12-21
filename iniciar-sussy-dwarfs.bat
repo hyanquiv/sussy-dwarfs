@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-title Saboteur Online - Servidor
+title Sussy Dwarfs - Servidor
 
 cd /d "%~dp0"
 
@@ -27,7 +27,7 @@ if not exist "node_modules\" (
   )
 )
 
-echo Iniciando Saboteur Online en http://localhost:%PORT% ...
+echo Iniciando Sussy Dwarfs en http://localhost:%PORT% ...
 echo El navegador se abrira automaticamente en unos segundos.
 echo (Cierra esta ventana para detener el servidor)
 echo.

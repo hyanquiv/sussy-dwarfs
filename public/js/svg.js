@@ -1,5 +1,5 @@
 /**
- * Crisp, 100% self-contained procedural SVG graphics for all Saboteur cards,
+ * Crisp, 100% self-contained procedural SVG graphics for all Sussy Dwarfs cards,
  * tools, dwarves, gold nuggets, and UI icons. Zero external image dependencies.
  */
 
@@ -710,7 +710,7 @@ export function renderRoleCardSvg(role) {
       lamp: true,
       sly: false,
     },
-    saboteur: {
+    saboteador: {
       bg1: '#3b0e18',
       bg2: '#16060b',
       border: '#ef4444',
@@ -766,8 +766,8 @@ export function renderRoleCardSvg(role) {
     <!-- Eyes / Eyebrows -->
     ${
       cfg.sly
-        ? `<circle cx="43" cy="50" r="2.2" fill="${role === 'saboteur' ? '#fbbf24' : '#18181b'}"/>
-           <circle cx="57" cy="50" r="2.2" fill="${role === 'saboteur' ? '#fbbf24' : '#18181b'}"/>
+        ? `<circle cx="43" cy="50" r="2.2" fill="${role === 'saboteador' ? '#fbbf24' : '#18181b'}"/>
+           <circle cx="57" cy="50" r="2.2" fill="${role === 'saboteador' ? '#fbbf24' : '#18181b'}"/>
            <line x1="38" y1="45" x2="46" y2="48" stroke="#18181b" stroke-width="2.2" stroke-linecap="round"/>
            <line x1="62" y1="45" x2="54" y2="48" stroke="#18181b" stroke-width="2.2" stroke-linecap="round"/>`
         : `<circle cx="43" cy="50" r="2.2" fill="#18181b"/>

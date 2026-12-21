@@ -7,7 +7,7 @@ import {
   createRoleDeck,
   createStartCard,
   getInitialHandSize,
-  getSaboteurPayout,
+  getSaboteadorPayout,
   ROLES,
 } from '../game/cards.js';
 import { canPlacePathCard, coordKey, findShortestPath, findShortestPathToGold } from '../game/board.js';
@@ -60,16 +60,16 @@ test('Exact official deck counts (44 path, 27 action, 28 gold, roles 3..10)', ()
     const n = Number(nStr);
     const roles = createRoleDeck(n);
     assert.equal(roles.length, n + 1, `Expected N+1 roles for ${n} players`);
-    assert.equal(roles.filter((r) => r === ROLES.SABOTEUR).length, exp.s);
+    assert.equal(roles.filter((r) => r === ROLES.SABOTEADOR).length, exp.s);
     assert.equal(roles.filter((r) => r === ROLES.MINER).length, exp.m);
     assert.equal(getInitialHandSize(n), exp.hand);
   }
 
-  assert.equal(getSaboteurPayout(0), 0);
-  assert.equal(getSaboteurPayout(1), 4);
-  assert.equal(getSaboteurPayout(2), 3);
-  assert.equal(getSaboteurPayout(3), 3);
-  assert.equal(getSaboteurPayout(4), 2);
+  assert.equal(getSaboteadorPayout(0), 0);
+  assert.equal(getSaboteadorPayout(1), 4);
+  assert.equal(getSaboteadorPayout(2), 3);
+  assert.equal(getSaboteadorPayout(3), 3);
+  assert.equal(getSaboteadorPayout(4), 2);
 });
 
 test('Board placement: matching sides, 0/180 rotation, dead-ends, dynamic expansion', () => {
@@ -186,9 +186,9 @@ test('Miner Victory, Counter-Clockwise Secret Gold Draft, BrokenNoGold & Selfish
   const [p0, p1, p2, p3] = room.players;
   assert.equal(room.currentPlayerIndex, 0);
 
-  // Force deterministic roles: p0=miner, p1=saboteur, p2=selfish, p3=miner (broken)
+  // Force deterministic roles: p0=miner, p1=saboteador, p2=selfish, p3=miner (broken)
   p0.role = ROLES.MINER;
-  p1.role = ROLES.SABOTEUR;
+  p1.role = ROLES.SABOTEADOR;
   p2.role = ROLES.SELFISH;
   p3.role = ROLES.MINER;
   p3.brokenTools = ['lantern'];
@@ -215,7 +215,7 @@ test('Miner Victory, Counter-Clockwise Secret Gold Draft, BrokenNoGold & Selfish
   room.playPathCard(p0.id, { cardId: 'win_card', x: 7, y: 0, rotation: 0 });
 
   assert.equal(room.phase, 'gold_draft');
-  // Only p0 is eligible (p1 is saboteur, p2 is selfish, p3 has broken lantern with brokenNoGold ON!)
+  // Only p0 is eligible (p1 is saboteador, p2 is selfish, p3 has broken lantern with brokenNoGold ON!)
   assert.deepEqual(room.goldDraft.eligiblePlayerIds, [p0.id]);
   assert.equal(room.goldDraft.availableCards.length, 4);
 
@@ -263,11 +263,11 @@ test('Miner Victory, Counter-Clockwise Secret Gold Draft, BrokenNoGold & Selfish
   assert.equal(room.roundSummary.winnerTeam, 'selfish');
   assert.equal(p2.goldCards.reduce((s, c) => s + c.value, 0), 4);
 
-  // 3. Round 3: Test Saboteur win when deck + all hands empty -> then final game_over
+  // 3. Round 3: Test Saboteador win when deck + all hands empty -> then final game_over
   room.advanceAfterRound(host.id);
   assert.equal(room.round, 3);
   p0.role = ROLES.MINER;
-  p1.role = ROLES.SABOTEUR;
+  p1.role = ROLES.SABOTEADOR;
   p2.role = ROLES.MINER;
   p3.role = ROLES.MINER;
 
@@ -280,8 +280,8 @@ test('Miner Victory, Counter-Clockwise Secret Gold Draft, BrokenNoGold & Selfish
 
   room.discardCard(p3.id, { cardId: 'last_card' });
   assert.equal(room.phase, 'round_end');
-  assert.equal(room.roundSummary.winnerTeam, 'saboteurs');
-  assert.equal(p1.goldCards.reduce((s, c) => s + c.value, 0), 4); // 1 saboteur = 4 nuggets!
+  assert.equal(room.roundSummary.winnerTeam, 'saboteadores');
+  assert.equal(p1.goldCards.reduce((s, c) => s + c.value, 0), 4); // 1 saboteador = 4 nuggets!
 
   // Advance after round 3 -> game_over with revealed gold totals!
   room.advanceAfterRound(host.id);
@@ -306,7 +306,7 @@ test('HTTP server serves static frontend and health endpoint on a single port', 
     const indexRes = await fetch(`http://127.0.0.1:${port}/`);
     assert.equal(indexRes.status, 200);
     const html = await indexRes.text();
-    assert.match(html, /SABOTEUR/);
+    assert.match(html, /SUSSY DWARFS/);
     assert.match(html, /\/socket\.io\/socket\.io\.js/);
   } finally {
     io.close();
@@ -654,7 +654,7 @@ test('Default BGM volume is 0.01 (1%) in audio engine and HTML sliders', async (
   assert.deepEqual(bgmValueLabels, ['1%', '1%']);
 });
 
-test('Unanimous end-round vote: only when deck is empty, cancellable, cancels on treasure, awards saboteurs on unanimity', () => {
+test('Unanimous end-round vote: only when deck is empty, cancellable, cancels on treasure, awards saboteadores on unanimity', () => {
   const room = new GameRoom('VOTE');
   const host = room.addPlayer('Ana', 's0');
   room.addPlayer('Luis', 's1');
@@ -663,9 +663,9 @@ test('Unanimous end-round vote: only when deck is empty, cancellable, cancels on
   room.startGame(host.id);
   const [p0, p1, p2, p3] = room.players;
 
-  // Deterministic roles: 1 saboteur (p1) -> normal payout = 4 nuggets
+  // Deterministic roles: 1 saboteador (p1) -> normal payout = 4 nuggets
   p0.role = ROLES.MINER;
-  p1.role = ROLES.SABOTEUR;
+  p1.role = ROLES.SABOTEADOR;
   p2.role = ROLES.MINER;
   p3.role = ROLES.MINER;
 
@@ -735,11 +735,11 @@ test('Unanimous end-round vote: only when deck is empty, cancellable, cancels on
   room.advanceAfterRound(host.id);
   assert.equal(room.round, 2);
 
-  // Round 2: deterministic 2 saboteurs (p1, p3) -> 3 nuggets each on unanimous agreement!
+  // Round 2: deterministic 2 saboteadores (p1, p3) -> 3 nuggets each on unanimous agreement!
   p0.role = ROLES.MINER;
-  p1.role = ROLES.SABOTEUR;
+  p1.role = ROLES.SABOTEADOR;
   p2.role = ROLES.MINER;
-  p3.role = ROLES.SABOTEUR;
+  p3.role = ROLES.SABOTEADOR;
   const p1GoldBefore = p1.goldCards.reduce((s, c) => s + c.value, 0);
   const p3GoldBefore = p3.goldCards.reduce((s, c) => s + c.value, 0);
 
@@ -757,7 +757,7 @@ test('Unanimous end-round vote: only when deck is empty, cancellable, cancels on
   assert.equal(finalEvents[0].type, 'end_round_agreed');
   assert.equal(finalEvents[0].discardedCards, totalHandCardsBefore);
   assert.equal(finalEvents[1].type, 'round_ended');
-  assert.equal(finalEvents[1].winnerTeam, 'saboteurs');
+  assert.equal(finalEvents[1].winnerTeam, 'saboteadores');
 
   // All hands discarded and discardCount updated
   assert.ok(room.players.every((p) => p.hand.length === 0));
@@ -771,7 +771,7 @@ test('Unanimous end-round vote: only when deck is empty, cancellable, cancels on
   assert.equal(agreedLog.icon, 'white_flag');
   assert.equal(agreedLog.text, 'Todos acordaron terminar la ronda (sin ruta posible)');
 
-  // Saboteurs got their normal 3-nugget payout (2 saboteurs = 3 nuggets each)
+  // Saboteadores got their normal 3-nugget payout (2 saboteadores = 3 nuggets each)
   assert.equal(p1.goldCards.reduce((s, c) => s + c.value, 0), p1GoldBefore + 3);
   assert.equal(p3.goldCards.reduce((s, c) => s + c.value, 0), p3GoldBefore + 3);
 
@@ -915,7 +915,7 @@ test('Round-end closing payloads: winningPath on treasure win & automatic unreac
   // Round 1: Miners win -> winningPath must be in event and roundSummary
   p0.role = ROLES.MINER;
   p1.role = ROLES.MINER;
-  p2.role = ROLES.SABOTEUR;
+  p2.role = ROLES.SABOTEADOR;
 
   room.board[coordKey(8, 0)].goalType = 'gold';
   room.board[coordKey(8, 0)].openings = { N: true, E: true, S: true, W: true };
@@ -954,7 +954,7 @@ test('Round-end closing payloads: winningPath on treasure win & automatic unreac
   // Round 2: Miners fail (cards exhausted) -> unreached gold card must automatically flip open with unreached=true!
   p0.role = ROLES.MINER;
   p1.role = ROLES.MINER;
-  p2.role = ROLES.SABOTEUR;
+  p2.role = ROLES.SABOTEADOR;
 
   const goldTileBefore = Object.values(room.board).find((t) => t.isGoal && t.goalType === 'gold');
   const stoneTilesBefore = Object.values(room.board).filter((t) => t.isGoal && t.goalType === 'stone');
@@ -968,7 +968,7 @@ test('Round-end closing payloads: winningPath on treasure win & automatic unreac
   const failEvents = room.discardCard(p0.id, { cardId: 'last_fail' });
 
   assert.equal(room.phase, 'round_end');
-  assert.equal(room.roundSummary.winnerTeam, 'saboteurs');
+  assert.equal(room.roundSummary.winnerTeam, 'saboteadores');
   assert.deepEqual(room.roundSummary.winningPath, []);
   assert.deepEqual(room.roundSummary.unreachedGoldGoal, {
     x: goldTileBefore.x,
@@ -1027,9 +1027,9 @@ test('Fixed 15s server-authoritative Gold Draft timer: works even with unlimited
   assert.equal(room.turnEndsAt, null);
   assert.equal(room._turnTimer, null);
 
-  // Deterministic roles: 2 miners (p0, p2) + 1 saboteur (p1)
+  // Deterministic roles: 2 miners (p0, p2) + 1 saboteador (p1)
   p0.role = ROLES.MINER;
-  p1.role = ROLES.SABOTEUR;
+  p1.role = ROLES.SABOTEADOR;
   p2.role = ROLES.MINER;
 
   // Connect treasure by p0 -> 3 gold cards to distribute between p0 and p2 (counter-clockwise: p0 -> p2 -> p0)

@@ -4,11 +4,11 @@
  * Fails completely silently if /audio/bgm.mp3 does not exist.
  */
 
-const LEGACY_STORAGE_KEY = 'saboteur_sound_muted';
-const SFX_STORAGE_KEY = 'saboteur_sfx_muted';
-const BGM_STORAGE_KEY = 'saboteur_bgm_muted';
-const SFX_VOLUME_STORAGE_KEY = 'saboteur_sfx_volume';
-const BGM_VOLUME_STORAGE_KEY = 'saboteur_bgm_volume';
+const LEGACY_STORAGE_KEY = 'sussy_dwarfs_sound_muted';
+const SFX_STORAGE_KEY = 'sussy_dwarfs_sfx_muted';
+const BGM_STORAGE_KEY = 'sussy_dwarfs_bgm_muted';
+const SFX_VOLUME_STORAGE_KEY = 'sussy_dwarfs_sfx_volume';
+const BGM_VOLUME_STORAGE_KEY = 'sussy_dwarfs_bgm_volume';
 const DEFAULT_BGM_VOLUME = 0.01;
 const DEFAULT_SFX_VOLUME = 1.0;
 const BGM_URL = '/audio/bgm.mp3';
@@ -557,7 +557,7 @@ class SoundEngine {
   }
 
   /**
-   * Somber low chime when the unreached gold treasure card flips open on Saboteur victory.
+   * Somber low chime when the unreached gold treasure card flips open on Saboteador victory.
    */
   unreachedGoldReveal() {
     this._tone(349.23, { type: 'triangle', start: 0, duration: 0.28, gain: 0.09, endFreq: 329.63 });

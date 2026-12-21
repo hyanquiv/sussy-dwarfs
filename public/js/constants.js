@@ -13,7 +13,7 @@ export const ROLE_INFO = {
     color: '#38bdf8',
     goal: 'Construye un túnel continuo desde la escalera hasta el tesoro de oro antes de que se acaben las cartas.',
   },
-  saboteur: {
+  saboteador: {
     name: 'Saboteador',
     badge: 'Saboteador',
     color: '#ef4444',

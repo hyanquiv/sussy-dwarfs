@@ -478,7 +478,7 @@ export function openRulesModal(tab = currentRulesTab) {
 
   modal.innerHTML = `
     <div class="modal-header">
-      <h3>📖 Guía Rápida de Saboteur</h3>
+      <h3>📖 Guía Rápida de Sussy Dwarfs</h3>
       <button class="icon-btn-sm" data-close-rules title="Cerrar">✕</button>
     </div>
     <div class="rules-tabs">
@@ -521,9 +521,9 @@ function renderRulesTabContent(tab) {
           <span>Construyen un túnel continuo desde el Inicio hasta el Tesoro de Oro.</span>
         </div>
         <div class="rules-card-showcase">
-          <div class="mini-art">${renderRoleCardSvg('saboteur')}</div>
+          <div class="mini-art">${renderRoleCardSvg('saboteador')}</div>
           <strong>Saboteadores</strong>
-          <span>Frenan a los mineros hasta que se acaben las cartas del mazo y de las manos.</span>
+          <span>Bloquean o desvían la excavación hasta que se agote el mazo y las manos.</span>
         </div>
         <div class="rules-card-showcase">
           <div class="mini-art">${renderRoleCardSvg('selfish')}</div>

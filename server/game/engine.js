@@ -14,7 +14,7 @@ import {
   createRoleDeck,
   createStartCard,
   getInitialHandSize,
-  getSaboteurPayout,
+  getSaboteadorPayout,
   shuffle,
 } from './cards.js';
 import {
@@ -884,7 +884,7 @@ export class GameRoom {
       actor.hand.push(this.deck.pop());
     }
 
-    // Check if deck is empty AND all players have 0 cards -> Saboteurs win!
+    // Check if deck is empty AND all players have 0 cards -> Saboteadores win!
     const anyCardsLeft = this.players.some((p) => p.hand.length > 0);
     if (this.deck.length === 0 && !anyCardsLeft) {
       return this._finishRoundWithoutTreasure();
@@ -986,7 +986,7 @@ export class GameRoom {
     const cardsToDraw = n === 10 ? 9 : n;
     const drawnGold = this.goldDeck.splice(0, Math.min(cardsToDraw, this.goldDeck.length));
 
-    // Edge case: no eligible miners (e.g., brokenNoGold ON and all miners were broken when a saboteur connected)
+    // Edge case: no eligible miners (e.g., brokenNoGold ON and all miners were broken when a saboteador connected)
     if (eligiblePlayerIds.length === 0 || drawnGold.length === 0) {
       this.goldDeck.push(...drawnGold);
       this.goldDeck = shuffle(this.goldDeck);
@@ -1156,7 +1156,7 @@ export class GameRoom {
   /**
    * Unanimous agreement to end the current round early ONLY when the reserve deck is empty (0 cards).
    * Any player can toggle (cast or cancel) their vote at any time while deck.length === 0.
-   * When ALL players in the room agree, remaining hands are discarded and Saboteurs win normally.
+   * When ALL players in the room agree, remaining hands are discarded and Saboteadores win normally.
    */
   toggleEndRoundVote(playerId) {
     if (this.phase !== 'playing') {
@@ -1203,7 +1203,7 @@ export class GameRoom {
       ];
     }
 
-    // Unanimous agreement reached: discard all remaining hands & close round for Saboteurs
+    // Unanimous agreement reached: discard all remaining hands & close round for Saboteadores
     let discardedCards = 0;
     for (const p of this.players) {
       discardedCards += p.hand.length;
@@ -1253,18 +1253,18 @@ export class GameRoom {
       };
     }
 
-    const saboteurs = this.players.filter((p) => p.role === ROLES.SABOTEUR);
-    const payout = getSaboteurPayout(saboteurs.length);
+    const saboteadores = this.players.filter((p) => p.role === ROLES.SABOTEADOR);
+    const payout = getSaboteadorPayout(saboteadores.length);
     const awardedMap = {};
 
-    for (const sab of saboteurs) {
+    for (const sab of saboteadores) {
       const cards = takeGoldCardsForValue(this.goldDeck, payout);
       sab.goldCards.push(...cards);
       awardedMap[sab.id] = { count: cards.length, knownValue: payout };
     }
 
     this.phase = 'round_end';
-    if (saboteurs.length === 0) {
+    if (saboteadores.length === 0) {
       this.roundSummary = {
         round: this.round,
         winnerTeam: 'none',
@@ -1288,10 +1288,10 @@ export class GameRoom {
         'stone'
       );
     } else {
-      const names = saboteurs.map((s) => s.name).join(', ');
+      const names = saboteadores.map((s) => s.name).join(', ');
       this.roundSummary = {
         round: this.round,
-        winnerTeam: 'saboteurs',
+        winnerTeam: 'saboteadores',
         title: '¡Victoria de los Saboteadores!',
         subtitle: agreedEnd
           ? `Todos acordaron terminar la ronda y se descartaron las manos restantes. ${names} reciben ${payout} pepitas de oro cada uno.`
@@ -1307,13 +1307,13 @@ export class GameRoom {
       this.addLog(
         'round_end',
         `Ronda ${this.round}: ¡Ganan los Saboteadores (${names})! +${payout} pepitas c/u.`,
-        'saboteur'
+        'saboteador'
       );
     }
 
     return {
       type: 'round_ended',
-      winnerTeam: saboteurs.length > 0 ? 'saboteurs' : 'none',
+      winnerTeam: saboteadores.length > 0 ? 'saboteadores' : 'none',
       round: this.round,
       unreachedGoldGoal,
     };

@@ -1,7 +1,7 @@
 {
-  "name": "saboteur-online",
+  "name": "sussy-dwarfs",
   "version": "1.0.0",
-  "description": "Saboteur Web Multiplayer (3-10 jugadores) con Express + Socket.IO preparado para túneles y proxies inversos",
+  "description": "Sussy Dwarfs Web Multiplayer (3-10 jugadores) con Express + Socket.IO preparado para túneles y proxies inversos",
   "type": "module",
   "main": "server/index.js",
   "scripts": {
@@ -10,7 +10,7 @@
     "test": "node --test server/test/engine.test.js"
   },
   "keywords": [
-    "saboteur",
+    "sussy-dwarfs",
     "board-game",
     "multiplayer",
     "socket.io",

@@ -373,7 +373,7 @@ if (isDirectRun) {
     const localIPs = getLocalIPv4Addresses();
     console.log('');
     console.log('==============================================================');
-    console.log('  ⛏️  SABOTEUR ONLINE — Servidor Multijugador Iniciado');
+    console.log('  ⛏️  SUSSY DWARFS — Servidor Multijugador Iniciado');
     console.log('==============================================================');
     console.log(`  Local:        http://localhost:${PORT}`);
     if (localIPs.length > 0) {

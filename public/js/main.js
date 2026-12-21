@@ -36,7 +36,7 @@ import {
 // ---------------------------------------------------------------------------
 // Resilient session storage for reconnects over tunnels & page reloads
 // ---------------------------------------------------------------------------
-const SESSION_KEY = 'saboteur_session_v1';
+const SESSION_KEY = 'sussy_dwarfs_session_v1';
 
 function saveSession(session) {
   try {
@@ -521,7 +521,7 @@ function renderLobby(state) {
   } else {
     const miners = state.options.selfishDwarf ? dist.miners - 1 : dist.miners;
     const selfishText = state.options.selfishDwarf ? ' • 1 Enano Egoísta' : '';
-    previewEl.innerHTML = `<strong>Roles para ${count} jugadores:</strong> ${dist.saboteurs} Saboteador${dist.saboteurs > 1 ? 'es' : ''} • ${miners} Mineros${selfishText} <span class="muted-xs">(siempre sobra 1 carta boca abajo)</span>`;
+    previewEl.innerHTML = `<strong>Roles para ${count} jugadores:</strong> ${dist.saboteadores} Saboteador${dist.saboteadores > 1 ? 'es' : ''} • ${miners} Mineros${selfishText} <span class="muted-xs">(siempre sobra 1 carta boca abajo)</span>`;
   }
 
   const startBtn = document.getElementById('btn-start-game');
@@ -1749,7 +1749,7 @@ const LOG_ICONS = {
   treasure: '🏆',
   stone: '🪨',
   gold: '🪙',
-  saboteur: '🕵️',
+  saboteador: '🕵️',
   crown: '👑',
   flag: '🚩',
   white_flag: '🏳️',

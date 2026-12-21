@@ -396,7 +396,7 @@ export class BoardController {
 
     const summary = state.roundSummary;
     const isVictory = summary && (summary.winnerTeam === 'miners' || summary.winnerTeam === 'selfish');
-    const isDefeat = summary && (summary.winnerTeam === 'saboteurs' || summary.winnerTeam === 'none');
+    const isDefeat = summary && (summary.winnerTeam === 'saboteadores' || summary.winnerTeam === 'none');
 
     if (isVictory) {
       const path =
@@ -598,7 +598,7 @@ export class BoardController {
   }
 
   /**
-   * Plays the ~2.75s defeat closing sequence on the board when Miners fail (Saboteur victory):
+   * Plays the ~2.75s defeat closing sequence on the board when Miners fail (Saboteador victory):
    * 1) Torchlight flicker + light screen shake + falling cavern dust
    * 2) Progressive blackout with cold shadowy tint
    * 3) Dramatic reveal of the unreached Gold Treasure card with muted red frame & "Sin alcanzar" badge
@@ -607,7 +607,7 @@ export class BoardController {
     board,
     unreachedGoldGoal,
     {
-      winnerTeam = 'saboteurs',
+      winnerTeam = 'saboteadores',
       onStart = null,
       onDustWave = null,
       onRevealUnreachedGold = null,
@@ -626,7 +626,7 @@ export class BoardController {
     }
 
     const bannerMsg =
-      winnerTeam === 'saboteurs'
+      winnerTeam === 'saboteadores'
         ? '🌑 Las antorchas se apagan... ¡Victoria de los Saboteadores!'
         : '🌑 Sin cartas restantes — El tesoro quedó sin alcanzar';
     this._showEndBanner(bannerMsg, 'defeat');

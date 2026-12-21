@@ -1,5 +1,5 @@
-Música de fondo (BGM) para Saboteur Online
-==========================================
+Música de fondo (BGM) para Sussy Dwarfs
+========================================
 
 Coloca aquí tu archivo de música con el nombre exacto:
 

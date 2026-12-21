@@ -10,13 +10,13 @@ export const TOOL_LABELS = {
 
 export const ROLES = {
   MINER: 'miner',
-  SABOTEUR: 'saboteur',
+  SABOTEADOR: 'saboteador',
   SELFISH: 'selfish',
 };
 
 export const ROLE_LABELS = {
   miner: 'Minero',
-  saboteur: 'Saboteador',
+  saboteador: 'Saboteador',
   selfish: 'Enano Egoísta',
 };
 
@@ -125,7 +125,7 @@ export function createGoalCards() {
 }
 
 /**
- * Exact official Saboteur playable deck:
+ * Sussy Dwarfs playable deck:
  * - 40 Path cards (31 open paths + 9 unique dead-ends)
  * - 27 Action cards (9 sabotage, 6 single repair, 3 double repair, 3 rockfall, 6 map)
  * Total: 67 playable cards (+ 1 start + 3 goals = 44 path cards total)
@@ -261,14 +261,14 @@ export function createGoldDeck() {
  * Optional selfishDwarf replaces 1 miner in the pool.
  */
 export const ROLE_DISTRIBUTION = {
-  3: { saboteurs: 1, miners: 3 },
-  4: { saboteurs: 1, miners: 4 },
-  5: { saboteurs: 2, miners: 4 },
-  6: { saboteurs: 2, miners: 5 },
-  7: { saboteurs: 3, miners: 5 },
-  8: { saboteurs: 3, miners: 6 },
-  9: { saboteurs: 3, miners: 7 },
-  10: { saboteurs: 4, miners: 7 },
+  3: { saboteadores: 1, miners: 3 },
+  4: { saboteadores: 1, miners: 4 },
+  5: { saboteadores: 2, miners: 4 },
+  6: { saboteadores: 2, miners: 5 },
+  7: { saboteadores: 3, miners: 5 },
+  8: { saboteadores: 3, miners: 6 },
+  9: { saboteadores: 3, miners: 7 },
+  10: { saboteadores: 4, miners: 7 },
 };
 
 export function createRoleDeck(playerCount, options = {}) {
@@ -277,7 +277,7 @@ export function createRoleDeck(playerCount, options = {}) {
     throw new Error(`Número de jugadores inválido: ${playerCount} (debe ser entre 3 y 10).`);
   }
   const roles = [];
-  for (let i = 0; i < dist.saboteurs; i++) roles.push(ROLES.SABOTEUR);
+  for (let i = 0; i < dist.saboteadores; i++) roles.push(ROLES.SABOTEADOR);
 
   const minerCount = options.selfishDwarf ? dist.miners - 1 : dist.miners;
   for (let i = 0; i < minerCount; i++) roles.push(ROLES.MINER);
@@ -292,9 +292,9 @@ export function getInitialHandSize(playerCount) {
   return 4;
 }
 
-export function getSaboteurPayout(saboteurCount) {
-  if (saboteurCount <= 0) return 0;
-  if (saboteurCount === 1) return 4;
-  if (saboteurCount <= 3) return 3;
+export function getSaboteadorPayout(saboteadorCount) {
+  if (saboteadorCount <= 0) return 0;
+  if (saboteadorCount === 1) return 4;
+  if (saboteadorCount <= 3) return 3;
   return 2;
 }
